@@ -302,7 +302,7 @@ Test-Path "$env:ProgramFiles\TaskManagerPro"
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-> **Status:** the application to SignPath Foundation is being made; **current releases are not signed yet.**
+> **Status:** the application was submitted to SignPath Foundation on 2026-12-08 and awaits review; **current releases are not signed yet.**
 
 - **Committers, reviewers and approvers:** [Md. Abu Bakar (@mdabsiddk)](https://github.com/mdabsiddk). Changes from others are reviewed before merging; every signing request is approved by hand.
 - **Builds:** release files are built from this repository by [GitHub Actions](.github/workflows/release.yml).

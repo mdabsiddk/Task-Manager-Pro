@@ -144,7 +144,7 @@ irm https://raw.githubusercontent.com/$repo/main/uninstall.ps1 | iex
 Requirements: Windows 10 / 11 (64-bit recommended). Nothing else to install.
 
 ### Code signing policy
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). The application is being made; **this release is not signed yet**. [Code signing policy](https://github.com/$repo#code-signing-policy) · [Privacy policy](https://github.com/$repo/blob/main/PRIVACY.md)
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). The application awaits review; **this release is not signed yet**. [Code signing policy](https://github.com/$repo#code-signing-policy) · [Privacy policy](https://github.com/$repo/blob/main/PRIVACY.md)
 
 Developed by **Md. Abu Bakar**: [Website](https://mdabsiddk.dev/) · [GitHub](https://github.com/mdabsiddk) · [LinkedIn](https://www.linkedin.com/in/absiddk/) · [Facebook](https://www.facebook.com/mdabubakarpage/) · mdabsiddk@gmail.com
 "@ | Set-Content -Path (Join-Path $dist 'RELEASE_NOTES.md') -Encoding UTF8
