@@ -31,7 +31,18 @@ echo.
 echo [*] Restoring every limited app and removing persistent limits...
 :: Close an open window first (it would keep applying limits), then undo everything.
 taskkill /IM %EXE_NAME% /F >nul 2>&1
-if exist "%INSTALL_DIR%\%EXE_NAME%" start "" /wait "%INSTALL_DIR%\%EXE_NAME%" --release-all
+if exist "%INSTALL_DIR%\%EXE_NAME%" powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Start-Process -FilePath '%INSTALL_DIR%\%EXE_NAME%' -ArgumentList '--release-all' -Wait -ErrorAction Stop } catch { Write-Host '    The program could not run; removing its settings directly.' }"
+
+:: The same persistent limits, removed without the program (it may be blocked by Windows). Only values
+:: Task Manager Pro wrote (marked "TaskManagerPro") are touched.
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$root = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options';" ^
+  "foreach ($app in Get-ChildItem $root -ErrorAction SilentlyContinue) {" ^
+  "  $perf = Join-Path $app.PSPath 'PerfOptions';" ^
+  "  if ($null -eq (Get-ItemProperty $perf -ErrorAction SilentlyContinue).TaskManagerPro) { continue }" ^
+  "  foreach ($v in 'TaskManagerPro','CpuPriorityClass','IoPriority','PagePriority') { Remove-ItemProperty $perf -Name $v -ErrorAction SilentlyContinue }" ^
+  "  foreach ($k in $perf, $app.PSPath) { $i = Get-Item $k -ErrorAction SilentlyContinue; if ($i -and $i.ValueCount -eq 0 -and $i.SubKeyCount -eq 0) { Remove-Item $k -ErrorAction SilentlyContinue } }" ^
+  "}"
 
 echo [*] Removing autostart...
 schtasks /Delete /TN "TaskManagerPro" /F >nul 2>&1

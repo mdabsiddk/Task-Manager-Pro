@@ -20,6 +20,7 @@ namespace TaskManagerPro
     ///   --register-updates  (installer) creates or removes the sign-in and weekly update tasks per the settings
     ///   --restore-all    emergency: closes the window, restores every app and pauses all limits
     ///   --toast kind title message   shows one notice card (used by the background engine)
+    ///   --probe          does nothing and exits: the installer uses it to see whether Windows lets this file run
     /// This class must not touch WinForms types, so the engine never loads WinForms.
     /// </summary>
     internal static class Program
@@ -32,6 +33,7 @@ namespace TaskManagerPro
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Error("Unhandled", e.ExceptionObject as Exception);
             try
             {
+                if (HasArg(args, "--probe")) return 0;
                 if (HasArg(args, "--ui")) return RunUi();
                 if (HasArg(args, "--toast")) return RunToast(args);
                 if (HasArg(args, "--engine")) return Engine.Run(HasArg(args, "--show"));

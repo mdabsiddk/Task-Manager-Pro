@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.1 (2026-12-08)
+
+- **Windows Smart App Control blocks the app** (*"An Application Control policy has blocked this file"*) because the program is not code-signed. This release does not remove that block; only a signature from a trusted provider would. What it fixes around it:
+  - The installer and updater first check that Windows lets the new program run. If not, they stop and change nothing, so a blocked file never replaces a working installation.
+  - The uninstaller removes the saved priority and network limits even when the program can't run (before, they stayed in the registry).
+  - `tools\make-release.ps1 -SignThumbprint <thumbprint>` signs the program and the setup once a code-signing certificate is available.
+  - The README explains the block and the choices.
+
 ## 2.6.0 (2026-10-27)
 
 - **One rule for the lowest limit:** a limit under **20% of what the app uses in total** (all its processes, at the moment you press Enter) is not saved. It is one check, the same for CPU, memory, disk and network. The 20 MB, per-process, 64 MB and other fixed minimums are gone. The notice names the exact lowest value, e.g. "The lowest memory limit for Electron is 26 MB (20% of what it uses now)."

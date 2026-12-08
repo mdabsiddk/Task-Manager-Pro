@@ -8,13 +8,33 @@
 
     The version comes from the VERSION file, the one place where it is set.
 
+    Code signing: Windows Smart App Control only runs programs signed with a certificate from a
+    trusted provider. With such a certificate in the Windows certificate store, pass its thumbprint
+    (-SignThumbprint, or the TMP_SIGN_THUMBPRINT environment variable) and the program and the setup
+    are signed and time-stamped. Without one they are built unsigned.
+
 .EXAMPLE
     .\tools\make-release.ps1
 
     Used by .github\workflows\release.yml; works the same on any Windows PC (no SDK needed).
 #>
+param(
+    [string]$SignThumbprint = $env:TMP_SIGN_THUMBPRINT,
+    [string]$TimestampServer = 'http://timestamp.digicert.com'
+)
 
 $ErrorActionPreference = 'Stop'
+
+function Protect-File($file) {
+    if (-not $SignThumbprint) { return }
+    $cert = Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -CodeSigningCert | Where-Object Thumbprint -eq $SignThumbprint | Select-Object -First 1
+    if (-not $cert) { throw "No code-signing certificate with thumbprint $SignThumbprint in the Windows certificate store." }
+    $signed = Set-AuthenticodeSignature -FilePath $file -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer
+    if (-not $signed.SignerCertificate) { throw "Signing $file failed: $($signed.StatusMessage)" }
+    if ($signed.Status -ne 'Valid') { Write-Warning "$(Split-Path -Leaf $file): signed, but this PC does not trust the certificate ($($signed.Status))." }
+    Write-Host "   signed: $(Split-Path -Leaf $file)"
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe' }
@@ -27,6 +47,7 @@ Write-Host "== Task Manager Pro ${Version}: release build"
 # ---- 1. The program ----
 & cmd.exe /c "`"$root\build.bat`" /quiet"
 if ($LASTEXITCODE -ne 0) { throw 'build.bat failed.' }
+Protect-File (Join-Path $root 'build\TaskManagerPro.exe')
 
 # ---- 2. Package folder ----
 $dist = Join-Path $root 'dist'
@@ -78,6 +99,7 @@ $resources = foreach ($f in 'TaskManagerPro.exe', 'TaskManagerPro.exe.config', '
     "-win32icon:$(Join-Path $root 'assets\app.ico')" `
     $resources (Join-Path $root 'setup\Setup.cs') $versionFile | Where-Object { $_ -notmatch 'C# 5|newer versions|no longer the latest|fwlink|^\s*$' }
 if ($LASTEXITCODE -ne 0) { throw 'Building TaskManagerPro-Setup.exe failed.' }
+Protect-File (Join-Path $dist 'TaskManagerPro-Setup.exe')
 Remove-Item $versionFile, $pkg -Recurse -Force
 
 # ---- 5. Checksums ----

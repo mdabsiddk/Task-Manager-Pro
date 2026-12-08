@@ -68,6 +68,16 @@ irm https://raw.githubusercontent.com/mdabsiddk/Task-Manager-Pro/main/install.ps
 > সোর্স কোড এখানেই খোলা আছে, আর প্রতিটি ফাইল `SHA256SUMS.txt` দিয়ে যাচাই করা যায়।
 > PowerShell কমান্ড দিয়ে ইনস্টল করলে শুধু ধাপ ৪ (**Yes**) আসে।
 
+<a id="smart-app-control"></a>
+### 🚫 "An Application Control policy has blocked this file" (Smart App Control)
+
+Windows 11-এর **Smart App Control** চালু থাকলে অ্যাপটি খুলবে না, ইনস্টলও হবে না।
+
+- **কারণ:** প্রোগ্রামটি এখনো **code-signed নয়**। Smart App Control অপরিচিত ও স্বাক্ষরবিহীন প্রোগ্রাম আটকায়। এটি ভাইরাস ধরা পড়া নয়।
+- **কোনো একটি অ্যাপের জন্য ছাড় (exception) দেওয়ার উপায় নেই** ([Microsoft FAQ](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003))।
+- **আপনার করার মতো:** অ্যাপটি চালাতে হলে **Windows Security → App & browser control → Smart App Control** থেকে সেটি বন্ধ করতে হবে। এতে পুরো কম্পিউটারের একটি সুরক্ষা বন্ধ হয়, তাই ভেবে সিদ্ধান্ত নিন।
+- **অ্যাপ ব্লক থাকা অবস্থায় আগের লিমিট সরাতে:** আনইনস্টল করুন। আনইনস্টলার প্রোগ্রাম না চালিয়েই সব লিমিট মুছে দেয়।
+
 ### পদ্ধতি ৩: সোর্স কোড থেকে
 
 ```powershell

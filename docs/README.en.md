@@ -114,6 +114,16 @@ With the PowerShell command, only step 4 appears. Checksums are in `SHA256SUMS.t
   - *Check for updates every week* (on by default)
 - **Safety:** updates come only from this repository's Releases, are installed only if their SHA-256 checksum matches, and keep your limits and settings.
 
+### Blocked by Smart App Control
+If Windows says *"An Application Control policy has blocked this file"*, Smart App Control is on and has blocked the program because it is **not code-signed** yet. It is not a malware detection. There is [no exception for a single app](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003): either the app is signed with a certificate from a trusted provider, or Smart App Control is turned off (Windows Security → App & browser control), which removes that protection for the whole PC. Building from source does not help: your own build is unsigned too. The installer checks this first and changes nothing if the program may not run; the uninstaller removes all limits even when the program is blocked.
+
+### Signing a release (maintainers)
+Get a code-signing certificate from a trusted provider (Microsoft's [options](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control); a self-signed certificate does not count). With it in the Windows certificate store:
+
+`powershell -ExecutionPolicy Bypass -File .\tools\make-release.ps1 -SignThumbprint <thumbprint>`
+
+GitHub Actions builds unsigned files, so upload the signed `dist\` files over the release's assets.
+
 ### From the source folder
 
 1. Keep the whole project folder together.

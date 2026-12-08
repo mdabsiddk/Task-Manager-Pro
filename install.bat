@@ -58,6 +58,18 @@ set "APP_VERSION=2.0"
 for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "$v = (Get-Item -LiteralPath '%SRC_DIR%%EXE_NAME%').VersionInfo; '{0}.{1}.{2}' -f $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart"`) do set "APP_VERSION=%%v"
 echo [*] Version %APP_VERSION%
 
+:: Can Windows run this program at all? Checked before anything is touched, so a blocked file never
+:: replaces a working installation (Smart App Control blocks programs that are not code-signed).
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process -FilePath '%SRC_DIR%%EXE_NAME%' -ArgumentList '--probe' -PassThru -Wait -ErrorAction Stop; exit $p.ExitCode } catch { Write-Host $_.Exception.Message; exit 1 }"
+if errorlevel 1 (
+    echo.
+    echo [X] Windows did not allow %EXE_NAME% to run. Nothing was changed.
+    echo     This is usually Smart App Control: it blocks apps that are not code-signed,
+    echo     and it has no exception for a single app. Details:
+    echo     https://github.com/mdabsiddk/Task-Manager-Pro#smart-app-control
+    goto :fail
+)
+
 :: ---- 2. Stop a running copy (limits stay on the apps; nothing is lost) ----
 if exist "%INSTALL_DIR%\%EXE_NAME%" (
     echo [*] Stopping the running copy...
