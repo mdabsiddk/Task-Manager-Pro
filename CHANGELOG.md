@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.2 (2026-12-08)
+
+- Preparation for free code signing by SignPath Foundation (not signed yet): *Code signing policy* in the README and release notes, [privacy policy](PRIVACY.md), the installer now lists what it changes and lets the weekly update check be turned off, and the setup file carries the same product version as the program.
+
 ## 2.6.1 (2026-12-08)
 
 - **Windows Smart App Control blocks the app** (*"An Application Control policy has blocked this file"*) because the program is not code-signed. This release does not remove that block; only a signature from a trusted provider would. What it fixes around it:

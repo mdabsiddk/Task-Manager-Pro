@@ -449,6 +449,20 @@ In `%ProgramData%\TaskManagerPro\error.log`.
 
 ---
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+> **Status:** the application to SignPath Foundation is being made; **current releases are not signed yet.**
+
+- **Committers, reviewers and approvers:** [Md. Abu Bakar (@mdabsiddk)](https://github.com/mdabsiddk). Changes from others are reviewed before merging; every signing request is approved by hand.
+- **Builds:** release files are built from this repository by [GitHub Actions](../.github/workflows/release.yml).
+- **Privacy policy:** [PRIVACY.md](../PRIVACY.md). The only automatic connection is the weekly update check to GitHub, which can be turned off.
+
+**What the installer changes on your PC:** program files in `Program Files`, Desktop and Start menu shortcuts, an *Installed apps* entry, scheduled tasks (at sign-in with administrator rights, and the weekly update check), a settings folder in `ProgramData`; and, only for apps you limit, their priority values in the registry (*Image File Execution Options*) and Windows network (QoS) policies. [Uninstalling](#uninstall) removes them.
+
+---
+
 ## License
 
 [MIT License](../LICENSE). Task Manager Pro is **free and open source for everyone**, with no subscription and no fees.

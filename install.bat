@@ -70,6 +70,22 @@ if errorlevel 1 (
     goto :fail
 )
 
+:: ---- Tell what will change, and let the weekly update check be turned off ----
+set "NO_UPDATES="
+if defined UPDATE_MODE goto :announced
+echo.
+echo This will install %APP_NAME% and change these things on your PC:
+echo   - program files in %INSTALL_DIR%, shortcuts, an "Installed apps" entry
+echo   - scheduled tasks: at sign-in ^(administrator^) and a weekly update check
+echo   - a settings folder in %DATA_DIR%
+echo   - only for apps you limit: their priority in the registry and network ^(QoS^) policies
+echo Uninstalling removes them. No data is collected. The update check only contacts GitHub:
+echo https://github.com/mdabsiddk/Task-Manager-Pro/blob/main/PRIVACY.md
+echo.
+choice /C YN /T 20 /D Y /M "Check GitHub for updates every week"
+if errorlevel 2 if not errorlevel 3 set "NO_UPDATES=--no-updates"
+:announced
+
 :: ---- 2. Stop a running copy (limits stay on the apps; nothing is lost) ----
 if exist "%INSTALL_DIR%\%EXE_NAME%" (
     echo [*] Stopping the running copy...
@@ -117,7 +133,7 @@ del /q "%ProgramData%\Microsoft\Windows\Start Menu\Programs\%APP_NAME% - Restore
 
 :: ---- 7. Weekly update check (scheduled task; follows the user's setting) ----
 echo [*] Setting up the weekly update check...
-start "" /wait "%INSTALL_DIR%\%EXE_NAME%" --register-updates
+start "" /wait "%INSTALL_DIR%\%EXE_NAME%" --register-updates %NO_UPDATES%
 
 :: ---- 8. Installed apps entry ----
 echo [*] Registering in Installed apps...

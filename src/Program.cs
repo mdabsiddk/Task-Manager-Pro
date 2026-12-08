@@ -43,7 +43,7 @@ namespace TaskManagerPro
                 if (HasArg(args, "--release-all")) return ReleaseAll();
                 if (HasArg(args, "--restore-all")) return RestoreAll(HasArg(args, "--quiet"));
                 if (HasArg(args, StartupManager.UpdateCheckArg)) return RunUpdateCheck();
-                if (HasArg(args, "--register-updates")) return RegisterUpdates();
+                if (HasArg(args, "--register-updates")) return RegisterUpdates(HasArg(args, "--no-updates"));
                 return Launch();
             }
             catch (Exception ex)
@@ -155,10 +155,15 @@ namespace TaskManagerPro
             return Updater.RunScheduled();
         }
 
-        private static int RegisterUpdates()
+        private static int RegisterUpdates(bool turnOff)
         {
             string exe = Assembly.GetEntryAssembly().Location;
             var settings = new AppSettings();
+            if (turnOff)
+            {
+                settings.AutoCheckUpdates = false; // chosen during installation
+                settings.Save();
+            }
             bool ok = settings.KeepLimits ? StartupManager.Enable(exe) : StartupManager.Disable();
             ok &= settings.AutoCheckUpdates ? StartupManager.EnableUpdateCheck(exe) : StartupManager.DisableUpdateCheck();
             return ok ? 0 : 1;
