@@ -803,10 +803,20 @@ namespace TaskManagerPro
 
         private void BuildPages()
         {
+            // The order of the Windows 11 Task Manager, then the Cleaner.
             AddPage("\uE9D2", "Performance", new PerformancePage());
             AddPage("\uEC4A", "Startup apps", new StartupPage());
-            AddPage("\uE9F5", "Services", new ServicesPage());
+            AddPage("\uE716", "Users", new UsersPage(this));
+            var details = new DetailsPage(this);
+            AddPage("\uE8FD", "Details", details);
+            var services = new ServicesPage();
+            AddPage("\uE9F5", "Services", services);
             AddPage("\uEA99", "Cleaner", new CleanerPage());
+            services.GoToDetails += (s, e) =>
+            {
+                rail.SelectedIndex = pages.IndexOf(details);
+                details.SelectPid(e.Pid);
+            };
         }
 
         private void SetTop(string key, string text)

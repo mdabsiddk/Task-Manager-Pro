@@ -135,6 +135,20 @@ namespace TaskManagerPro
             return double.TryParse(s.Substring(0, end).Replace(",", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : 0;
         }
 
+        /// <summary>Selects the row with this key and scrolls it into view.</summary>
+        public void Select(string key)
+        {
+            SelectKey(key);
+            int index = rows.FindIndex(r => r.Key == key);
+            if (index < 0) return;
+            if (index < topIndex || index >= topIndex + VisibleRowCount)
+            {
+                topIndex = Math.Max(0, index - VisibleRowCount / 2);
+                if (scrollBar.Visible) scrollBar.Value = Math.Max(scrollBar.Minimum, Math.Min(scrollBar.Maximum, topIndex));
+            }
+            Invalidate();
+        }
+
         private void SelectKey(string key)
         {
             if (selectedKey == key) return;
