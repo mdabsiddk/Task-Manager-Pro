@@ -141,7 +141,7 @@ namespace TaskManagerPro
             return fallback;
         }
 
-        private static Image FileIcon(string path)
+        internal static Image FileIcon(string path)
         {
             var info = new SHFILEINFO();
             IntPtr result = SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf(typeof(SHFILEINFO)), 0x100 | 0x1 /* ICON | SMALLICON */);

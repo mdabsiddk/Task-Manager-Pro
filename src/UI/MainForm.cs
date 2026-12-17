@@ -23,7 +23,7 @@ namespace TaskManagerPro
             ColNet = "Network", ColMaxNet = "MaxNetwork";
 
         /// <summary>Everything one sampling pass produced.</summary>
-        private sealed class Snapshot
+        internal sealed class Snapshot
         {
             public List<ProcessGroup> Groups;
             public Dictionary<int, AppInfo> Info;
@@ -52,6 +52,21 @@ namespace TaskManagerPro
         private UpdateInfo pendingUpdate;
         private StatusChannel statusReader;
         private Snapshot snapshot;
+
+        // Pages (Windows 11 Task Manager layout): a navigation pane on the left and one page at a time.
+        private NavRail rail;
+        private Panel contentHost, processesPage;
+        private readonly List<Control> pages = new List<Control>();
+        private int activePage;
+
+        /// <summary>The newest sampling pass (null before the first). Read on the UI thread.</summary>
+        internal Snapshot LatestSnapshot
+        {
+            get { return snapshot; }
+        }
+
+        /// <summary>Raised on the UI thread after every sampling pass.</summary>
+        internal event EventHandler SnapshotUpdated;
 
         private EventWaitHandle activateEvent, closeEvent, showEvent;
         private RegisteredWaitHandle activateWait, closeWait, showWait;
@@ -86,13 +101,27 @@ namespace TaskManagerPro
             BuildUpdateBar();
             BuildList();
             BuildMenus();
-            Controls.Add(list);
-            Controls.Add(reviewBar);
-            Controls.Add(updateBar);
-            Controls.Add(topBar);
+
+            // The Processes page is the list with its own header; the other pages come from BuildPages.
+            processesPage = new Panel { Dock = DockStyle.Fill };
+            processesPage.Controls.Add(list);
+            processesPage.Controls.Add(topBar);
+            contentHost = new Panel { Dock = DockStyle.Fill };
+            contentHost.Controls.Add(processesPage);
+            pages.Add(processesPage);
+            rail = new NavRail { Font = Font, Collapsed = settings.NavCollapsed };
+            rail.Add("\uF0E2", "Processes");
+            BuildPages();
+            contentHost.Controls.Add(reviewBar);
+            contentHost.Controls.Add(updateBar);
+            Controls.Add(contentHost);
+            Controls.Add(rail);
+            rail.SelectionChanged += delegate { ShowPage(rail.SelectedIndex); };
+            rail.CollapsedChanged += delegate { settings.NavCollapsed = rail.Collapsed; settings.Save(); };
 
             Theme.Changed += OnThemeChanged;
             ApplyTheme();
+            foreach (Control c in pages) { var page = c as Page; if (page != null) page.ApplyTheme(); }
 
             engineRunning = Engine.IsRunning();
             network = new NetworkMonitor();
@@ -732,8 +761,51 @@ namespace TaskManagerPro
             btnPause.Glyph = snap.Paused ? "" : "";
             btnPause.Enabled = limits.Rules.Count > 0 || snap.Paused;
             UpdateReviewBar();
-            LayoutTopBar();
-            RebuildRows();
+            if (activePage == 0)
+            {
+                LayoutTopBar();
+                RebuildRows(); // the list is only rebuilt while it is on screen
+            }
+            if (SnapshotUpdated != null) SnapshotUpdated(this, EventArgs.Empty);
+        }
+
+        // =====================================================================
+        // Pages
+        // =====================================================================
+
+        /// <summary>Adds a page below the Processes entry of the navigation pane.</summary>
+        private void AddPage(string glyph, string title, Page page)
+        {
+            page.Font = Font;
+            contentHost.Controls.Add(page);
+            pages.Add(page);
+            rail.Add(glyph, title);
+            page.ApplyTheme();
+        }
+
+        private void ShowPage(int index)
+        {
+            if (index < 0 || index >= pages.Count || index == activePage) return;
+            var old = pages[activePage] as Page;
+            if (old != null) old.OnDeactivated();
+            pages[activePage].Visible = false;
+            activePage = index;
+            pages[index].Visible = true;
+            var page = pages[index] as Page;
+            if (page != null) page.OnActivated();
+            else
+            {
+                LayoutTopBar();
+                RebuildRows(); // back on the Processes page: bring the list up to date
+                list.Focus();
+            }
+        }
+
+        private void BuildPages()
+        {
+            AddPage("\uEC4A", "Startup apps", new StartupPage());
+            AddPage("\uE9F5", "Services", new ServicesPage());
+            AddPage("\uEA99", "Cleaner", new CleanerPage());
         }
 
         private void SetTop(string key, string text)

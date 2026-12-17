@@ -244,6 +244,7 @@ namespace TaskManagerPro
         /// <summary>"System", "Light" or "Dark".</summary>
         public string Theme { get { return GetString("Theme", "System"); } set { SetString("Theme", value); } }
         public int RefreshMs { get { return GetInt("RefreshMs", 2000, 500, 10000); } set { SetInt("RefreshMs", value); } }
+        public bool NavCollapsed { get { return GetBool("NavCollapsed", false); } set { SetBool("NavCollapsed", value); } }
         public string SortColumn { get { return GetString("SortColumn", "Memory"); } set { SetString("SortColumn", value); } }
         public bool SortAscending { get { return GetBool("SortAscending", false); } set { SetBool("SortAscending", value); } }
         public string ColumnWidths { get { return GetString("ColumnWidths", ""); } set { SetString("ColumnWidths", value); } }
