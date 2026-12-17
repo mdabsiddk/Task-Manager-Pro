@@ -16,7 +16,6 @@ namespace TaskManagerPro
         private const string Marker = "TaskManagerPro";
         private const int CpuBelowNormal = 5;   // CpuPriorityClass: 1 Idle, 2 Normal, 5 BelowNormal
         private const int IoLow = 1;            // IoPriority: 0 Very low, 1 Low, 2 Normal
-        private const int PageLow = 2;          // PagePriority: 1 (lowest) .. 5 (normal)
 
         /// <summary>Makes the registry match the given rules exactly (empty = remove everything we wrote).</summary>
         public static void Sync(IDictionary<string, ProcessRule> rules)
@@ -76,6 +75,13 @@ namespace TaskManagerPro
         {
             if (ProtectedProcesses.CannotLimit(rule.Name)) return;
             string exe = rule.Name + ".exe";
+            // A memory limit sets nothing here: a lower page priority would make Windows take the app's memory
+            // away although it is below its limit. The limit is only checked on the app's total (the governor).
+            if (rule.MaxCpuPercent <= 0 && rule.MaxDiskMBps <= 0)
+            {
+                if (IsManaged(ifeo, exe)) RemoveValues(ifeo, exe);
+                return;
+            }
             using (RegistryKey perf = ifeo.CreateSubKey(exe + @"\PerfOptions"))
             {
                 // Never take over values someone else configured.
@@ -83,7 +89,7 @@ namespace TaskManagerPro
                 perf.SetValue(Marker, 1, RegistryValueKind.DWord);
                 SetOrDelete(perf, "CpuPriorityClass", rule.MaxCpuPercent > 0 ? CpuBelowNormal : 0);
                 SetOrDelete(perf, "IoPriority", rule.MaxDiskMBps > 0 ? IoLow : 0);
-                SetOrDelete(perf, "PagePriority", rule.MaxRamMB > 0 ? PageLow : 0);
+                perf.DeleteValue("PagePriority", false); // written by versions up to 2.6.2
             }
         }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.3 (2026-12-17)
+
+- **A memory limit no longer makes the app slower while it is below the limit.** Until now an app with a memory limit was also started at a low memory priority, so Windows took its memory away early: Chrome with an 800 MB limit stayed near 100 MB and its tabs were slow (all 15 Chrome processes were found at priority 2 instead of 5). The memory limit now only checks the app's total and trims it back when it goes over. The low priority is removed from the registry, and a running process still at priority 2 is put back to normal (no restart needed). CPU and disk limits are unchanged.
+
 ## 2.6.2 (2026-12-08)
 
 - Preparation for free code signing by SignPath Foundation (not signed yet): *Code signing policy* in the README and release notes, [privacy policy](PRIVACY.md), the installer now lists what it changes and lets the weekly update check be turned off, and the setup file carries the same product version as the program.

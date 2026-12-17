@@ -215,7 +215,7 @@ Every limit uses a documented Windows mechanism. There are no drivers, no suspen
 | | Running apps | Apps started later, with nothing of ours running | Apps started later, with the background engine |
 |---|---|---|---|
 | **CPU** | Exact hard cap (Job Object) | Lower CPU priority (Windows *PerfOptions*) | Exact hard cap |
-| **Memory** | Checked on the app's total; trimmed back once when over | Lower memory priority (trimmed first under pressure) | Checked on the app's total every 5 s |
+| **Memory** | Checked on the app's total; trimmed back once when over | Nothing (the engine checks the total) | Checked on the app's total every 5 s |
 | **Disk** | Low I/O priority | Low I/O priority | Low I/O priority |
 | **Network** | Windows QoS policy | Windows QoS policy | Windows QoS policy |
 

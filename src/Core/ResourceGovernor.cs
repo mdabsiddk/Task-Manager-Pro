@@ -39,6 +39,7 @@ namespace TaskManagerPro
             public string Name;
             public string Group;
             public bool NoAccess;
+            public bool MemoryPriorityChecked;
             public bool InJob;
             public bool JobFailed;
 
@@ -240,7 +241,8 @@ namespace TaskManagerPro
 
                 bool joinJob = haveJob && !st.InJob && !st.JobFailed;
                 int wantCores = capOn && !st.JobFailed ? 0 : fallbackCores;
-                if (!joinJob && !NeedsWork(st, wantPriority, wantCores, wantIo, wsMax)) continue;
+                bool fixMemoryPriority = rule.MaxRamMB > 0 && !st.MemoryPriorityChecked;
+                if (!joinJob && !fixMemoryPriority && !NeedsWork(st, wantPriority, wantCores, wantIo, wsMax)) continue;
 
                 IntPtr h = NativeMethods.OpenProcess(AccessRights, false, p.Pid);
                 if (h == IntPtr.Zero)
@@ -261,6 +263,11 @@ namespace TaskManagerPro
                     ApplyPriority(h, st, wantPriority);
                     ApplyAffinity(h, st, wantCores);
                     ApplyIoPriority(h, st, wantIo);
+                    if (fixMemoryPriority)
+                    {
+                        RestoreMemoryPriority(h);
+                        st.MemoryPriorityChecked = true;
+                    }
                     ApplyWorkingSet(h, st, wsMax);
                 }
                 finally
@@ -592,6 +599,26 @@ namespace TaskManagerPro
         }
 
         // ---------------- Working set (RAM) ----------------
+
+        /// <summary>
+        /// Versions up to 2.6.2 started apps with a memory limit at a low memory (page) priority, which made
+        /// Windows take their memory away although they were below the limit. Puts that value (2) back to
+        /// normal on a running process, once; any other value is somebody else's setting and is left alone.
+        /// </summary>
+        private static void RestoreMemoryPriority(IntPtr h)
+        {
+            try
+            {
+                uint priority;
+                if (!NativeMethods.GetProcessInformation(h, NativeMethods.ProcessMemoryPriority, out priority, sizeof(uint)) || priority != 2) return;
+                uint normal = NativeMethods.MemoryPriorityNormal;
+                NativeMethods.SetProcessInformation(h, NativeMethods.ProcessMemoryPriority, ref normal, sizeof(uint));
+            }
+            catch (EntryPointNotFoundException)
+            {
+                // Windows 7: no memory priority
+            }
+        }
 
         /// <summary>Lifts a hard working-set cap that an earlier version put on the process (nothing sets one now).</summary>
         private static void ApplyWorkingSet(IntPtr h, ProcState st, long wsMax)

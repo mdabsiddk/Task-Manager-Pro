@@ -130,7 +130,7 @@ When a later session sees a process inside the app's job (or one Windows started
 |---|---|
 | `CpuPriorityClass = 5` (BelowNormal) | the app has a CPU limit |
 | `IoPriority = 1` (Low) | the app has a disk limit |
-| `PagePriority = 2` (low memory priority) | the app has a memory limit |
+| *(not written since 2.6.3)* `PagePriority = 2` | versions up to 2.6.2 wrote it for a memory limit; it made Windows take the app's memory away while it was below its limit (a Chrome with an 800 MB limit stayed near 100 MB). It is removed on the next sync, and the governor puts a running process's memory priority back from 2 to 5 (other values are left alone) |
 | `TaskManagerPro = 1` (marker) | always: only values carrying this marker are ever removed, and keys someone else configured are never taken over |
 
 The kernel applies these values at process creation. They are synced on every rule change, removed on pause, and removed on uninstall.
@@ -382,7 +382,7 @@ A smoke test drove the real code against a helper process that burns two CPU cor
 |---|---|
 | ETW Kernel-Process session | starts; reports the started process with the right PID |
 | ETW Kernel-Network session | starts; a 30 MB loopback transfer was attributed to the right process (about 24.8 MB/s) |
-| `PerfOptions` | written (`CpuPriorityClass=5`, `IoPriority=1`, `PagePriority=2`) and recognised by the marker. **Windows itself started a new app with BelowNormal priority and Low I/O, with no Task Manager Pro running.** Removed cleanly (key deleted) |
+| `PerfOptions` | written (`CpuPriorityClass=5`, `IoPriority=1`; v2.0 also wrote `PagePriority=2`) and recognised by the marker. **Windows itself started a new app with BelowNormal priority and Low I/O, with no Task Manager Pro running.** Removed cleanly (key deleted) |
 | Network QoS | policy `TaskManagerPro_<app>` created with `ThrottleRateAction` 4,194,304 bit/s (512 KB/s); removed cleanly |
 | Sign-in task | created with `HighestAvailable`, `PT0S` and `--autostart`; removed cleanly |
 | Background engine (elevated, ETW) | applied the exact caps (8.8% CPU, 74 MB) to an app started after it, about 0.6 s after the app started; private working set **0.2 MB**; no polling fallback |

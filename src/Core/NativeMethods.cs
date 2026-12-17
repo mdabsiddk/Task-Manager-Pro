@@ -175,6 +175,16 @@ namespace TaskManagerPro
             public int Attributes;
         }
 
+        // ---- process memory priority (Windows 8+) ----
+        public const int ProcessMemoryPriority = 0;
+        public const uint MemoryPriorityNormal = 5;
+
+        [DllImport("kernel32.dll")]
+        public static extern bool GetProcessInformation(IntPtr hProcess, int infoClass, out uint info, int infoLength);
+
+        [DllImport("kernel32.dll")]
+        public static extern bool SetProcessInformation(IntPtr hProcess, int infoClass, ref uint info, int infoLength);
+
         // ---- ntdll ----
         [DllImport("ntdll.dll")]
         public static extern uint NtQuerySystemInformation(int infoClass, IntPtr info, int infoLength, out int returnLength);
