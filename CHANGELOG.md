@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.7.0 (2026-12-17)
+
+- **New pages, laid out like the Windows 11 Task Manager.** A navigation pane on the left (it collapses to icons) opens them; each one uses the same Windows API as the Windows Task Manager and does nothing while it is hidden:
+  - **Performance:** CPU, Memory, Disk, Network and GPU with 60-second graphs and the usual numbers (speed, processes, threads, handles, up time, committed / cached / pool memory, read and write speed, response time, adapter, IP address).
+  - **Startup apps:** everything that starts at sign-in, with an Enable / Disable switch in the same place and format Windows uses (nothing is deleted).
+  - **Users:** signed-in users with their total use, their processes one click away, Disconnect and Sign out.
+  - **Details:** every process on one line (PID, status, user name, CPU, memory), End task, Set priority, open file location.
+  - **Services:** list with description, status and group; Start, Stop, Restart, Go to details, Open Services.
+  - **Cleaner:** temporary files, Windows Update downloads, delivery optimization files, error reports, memory dumps, shader cache, Chrome / Edge / Firefox caches and the Recycle Bin. Everything is listed with its size and confirmed first; files in use are left alone, links and junctions are never entered, temporary folders lose only files older than a day, browser passwords, history and cookies are never touched.
+  - Not included: App history (no public Windows API) and Startup impact (Windows measures it at boot).
+- The Processes page is unchanged; its list is rebuilt only while it is on screen. Opening the window with all pages costs about 0.1 MB of managed memory more.
+
 ## 2.6.3 (2026-12-17)
 
 - **A memory limit no longer makes the app slower while it is below the limit.** Until now an app with a memory limit was also started at a low memory priority, so Windows took its memory away early: Chrome with an 800 MB limit stayed near 100 MB and its tabs were slow (all 15 Chrome processes were found at priority 2 instead of 5). The memory limit now only checks the app's total and trims it back when it goes over. The low priority is removed from the registry, and a running process still at priority 2 is put back to normal (no restart needed). CPU and disk limits are unchanged.

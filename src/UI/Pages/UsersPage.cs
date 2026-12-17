@@ -170,7 +170,7 @@ namespace TaskManagerPro
                 rows.Add(new TableRow
                 {
                     Key = "u" + u.Id, Tag = u,
-                    Cells = new[] { (open ? "  " : "  ") + name + " (" + procs.Count + ")", u.Active ? "Active" : "Disconnected",
+                    Cells = new[] { (open ? "\u25BE  " : "\u25B8  ") + name + " (" + procs.Count + ")", u.Active ? "Active" : "Disconnected",
                         cpu.ToString("0.0", CultureInfo.InvariantCulture) + "%", Mb(mem), (disk / (1024.0 * 1024)).ToString("0.0", CultureInfo.InvariantCulture) + " MB/s",
                         (net * 8 / 1e6).ToString("0.0", CultureInfo.InvariantCulture) + " Mbps" },
                     SortValues = new[] { 0, 0, cpu, mem, disk, net }

@@ -230,6 +230,23 @@ A background timer (1, 2 or 4 s) runs these steps:
 7. Header totals are computed
 8. The snapshot is passed to the UI thread with `BeginInvoke`
 
+### Pages (`UI/Pages`)
+
+`MainForm` holds a `NavRail` (Windows 11 style, collapsible) and one page at a time. The Processes page is the original list with its header; every other page derives from `Page` (header with the title and commands, `OnActivated` / `OnDeactivated`) and is hidden and idle until opened. Lists on the other pages use one light control, `SimpleTable` (only visible rows are painted, sorting, check boxes, keyboard).
+
+| Page | Data and Windows API |
+|---|---|
+| Performance (`PerformancePage`, `SystemMetrics`) | Created when the page opens and released when it closes. A 1 s timer reads: `GetSystemTimes` (CPU), `CallNtPowerInformation(ProcessorInformation)` (clock), `GetPerformanceInfo` (memory, commit, cache, pools, processes, threads, handles), `GetTickCount64` (up time), `IOCTL_DISK_PERFORMANCE` (disk active time, read / write bytes, response time; the same counters as the Processes header), `NetworkInterface` statistics (send / receive), PDH `\GPU Engine(*)\Utilization Percentage` (summed per engine type, busiest shown) and `\GPU Adapter Memory(*)`. Throughput graphs scale to 1, 2, 5 x 10^n. |
+| Startup apps (`StartupPage`) | `HKCU` / `HKLM` / `WOW6432Node` `…\Run` and both Startup folders. On / off is the `StartupApproved\Run`, `Run32` and `StartupFolder` value of the current user: 12 bytes, first byte even = on, odd = off (3 followed by the time it was switched off). Nothing is deleted. |
+| Users (`UsersPage`) | `WTSEnumerateSessionsW`, `WTSQuerySessionInformationW`; processes are assigned to a user by session ID; `WTSDisconnectSession` / `WTSLogoffSession` after a confirmation. |
+| Details (`DetailsPage`) | The sampling the window already does; user name from the process token (`OpenProcessToken`, `GetTokenInformation(TokenUser)`, `LookupAccountSid`), cached per PID and start time; priority with `SetPriorityClass`. |
+| Services (`ServicesPage`) | `EnumServicesStatusEx` every 2 s while open; description (`QueryServiceConfig2`) and svchost group (`-k` of the binary path, `QueryServiceConfig`) read once per service; `StartService` / `ControlService(STOP)`. |
+| Cleaner (`CleanerPage`) | See below. |
+
+**Cleaner.** Targets are fixed, documented locations (user and Windows temp folders, `SoftwareDistribution\Download`, Delivery Optimization cache, WER report folders, `MEMORY.DMP` and `Minidump`, `D3DSCache`, the cache folders of Chrome, Edge and Firefox profiles, and the Recycle Bin through `SHQueryRecycleBin` / `SHEmptyRecycleBin`). Rules: the list with sizes and a confirmation come first; a file that is in use fails to delete and is counted as skipped; folders with the reparse-point attribute (links, junctions) are never entered; temporary folders only lose files not written for a day; the folders themselves stay and emptied sub-folders are removed. Tested on a sandbox: new, locked and junction-protected files stayed, read-only and old files went.
+
+Measured: opening the window with all pages built costs about 0.1 MB of managed memory more than before (private working set 85 to 88 MB for both, in a debug harness); a page that is not open runs no timer and reads nothing.
+
 ### App names and icons (`ProcessMetadata`, `PackagedApps`)
 
 Like Task Manager, every process gets a name and an icon:

@@ -58,6 +58,26 @@ Set a limit, close the window, and you're done. **Nothing has to keep running in
   - You can also force Light or Dark under *Options → Theme*.
 - **High-DPI aware;** text stays crisp at 125–200% scaling.
 
+### More pages, like the Windows 11 Task Manager
+A navigation pane on the left (collapse it with the menu button) opens the pages. Each one uses the same Windows API as the Windows Task Manager and does nothing while it is hidden.
+
+| Page | What it shows | Windows API behind it |
+|---|---|---|
+| **Performance** | CPU, Memory, Disk, Network and GPU with 60-second graphs; speed, processes, threads, handles, up time, committed / cached / pool memory, read / write speed, response time, adapter and IP address | `GetSystemTimes`, `GetPerformanceInfo`, `CallNtPowerInformation`, the disk driver's counters, network interface statistics, PDH *GPU Engine* counters |
+| **Startup apps** | Everything that starts when you sign in, with an **Enable / Disable** switch (nothing is deleted) | The `Run` keys, the Startup folders and the `StartupApproved` flags Windows reads |
+| **Users** | Signed-in users with their total CPU, memory, disk and network; click a user to see their processes; **Disconnect** and **Sign out** | Terminal Services (`WTS…`) |
+| **Details** | Every process on one line: name, PID, status, user name, CPU, memory, description; **End task**, **Set priority**, open file location | Process token (`LookupAccountSid`), `SetPriorityClass` |
+| **Services** | Name, PID, description, status, group; **Start**, **Stop**, **Restart**, **Go to details**, **Open Services** | Service Control Manager (`EnumServicesStatusEx`, `StartService`, `ControlService`) |
+| **Cleaner** | Removes what Windows treats as disposable: temporary files, Windows Update downloads, error reports, memory dumps, shader and browser caches, the Recycle Bin | Plain file deletion and the shell's `SHEmptyRecycleBin` |
+
+**The Cleaner is careful.** Nothing is removed before it is listed with its size and you confirm. Files that are in use are left alone. Folders behind links or junctions are never entered. Temporary folders are only cleaned of files older than a day. Browser caches are only cached web files: passwords, history and cookies stay. The Recycle Bin is not ticked by default.
+
+*Not included:* the Task Manager's **App history** (its data comes from a Windows database that has no public API) and the **Startup impact** column (Windows measures it at boot).
+
+![Performance](images/page-performance.png)
+
+![Cleaner](images/page-cleaner.png)
+
 ### Limits, in a "Max" column next to each usage column
 
 | Column | Meaning | Enforced with |
@@ -354,6 +374,11 @@ Task Manager Pro/
 │       ├── ProcessMetadata.cs   app names (descriptions) and icons
 │       ├── PackagedApps.cs      names and logos of Store / MSIX apps
 │       ├── Toast.cs             notice cards (every notice in the app)
+│       └── Pages/               navigation pane and the pages
+│           ├── NavRail.cs, Page.cs, SimpleTable.cs   pane, page base class, shared table
+│           ├── PerformancePage.cs, SystemMetrics.cs  graphs and the Windows APIs behind them
+│           ├── StartupPage.cs, ServicesPage.cs, UsersPage.cs, DetailsPage.cs, ProcessUsers.cs
+│           └── CleanerPage.cs                        what can be removed, and how safely
 │       ├── SystemMonitors.cs    network (ETW), disk active time, window detection
 │       └── ProcessActions.cs    End task, Properties, Open file location, Run new task
 ├── docs/
