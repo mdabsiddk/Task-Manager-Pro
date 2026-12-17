@@ -139,24 +139,39 @@ namespace TaskManagerPro
             }
         }
 
+        /// <summary>Read and write speed (bytes/s) and average response time (ms), all disks together, from the last <see cref="ActivePercent"/>.</summary>
+        public double ReadBytesPerSec, WriteBytesPerSec, ResponseMs;
+
         public double ActivePercent()
         {
-            double best = 0;
+            double best = 0, read = 0, write = 0, ioTime = 0, ioCount = 0;
             for (int i = 0; i < disks.Count; i++)
             {
                 int returned;
                 if (!DeviceIoControl(disks[i], IOCTL_DISK_PERFORMANCE, IntPtr.Zero, 0, buffer, 256, out returned, IntPtr.Zero) || returned < 64)
                     continue;
-                long idle = Marshal.ReadInt64(buffer, 32);   // DISK_PERFORMANCE.IdleTime
-                long query = Marshal.ReadInt64(buffer, 56);  // DISK_PERFORMANCE.QueryTime
+                // DISK_PERFORMANCE: BytesRead 0, BytesWritten 8, ReadTime 16, WriteTime 24, IdleTime 32, ReadCount 40, WriteCount 44, QueryTime 56
+                long idle = Marshal.ReadInt64(buffer, 32);
+                long query = Marshal.ReadInt64(buffer, 56);
+                long bytesRead = Marshal.ReadInt64(buffer, 0), bytesWritten = Marshal.ReadInt64(buffer, 8);
+                long time = Marshal.ReadInt64(buffer, 16) + Marshal.ReadInt64(buffer, 24);
+                long ios = (long)Marshal.ReadInt32(buffer, 40) + Marshal.ReadInt32(buffer, 44);
                 long[] last;
                 if (previous.TryGetValue(i, out last) && query > last[1])
                 {
+                    double elapsed = (query - last[1]) / 1e7; // 100 ns units
                     double active = 100.0 * (1.0 - (idle - last[0]) / (double)(query - last[1]));
                     best = Math.Max(best, Math.Max(0, Math.Min(100, active)));
+                    read += Math.Max(0, bytesRead - last[2]) / elapsed;
+                    write += Math.Max(0, bytesWritten - last[3]) / elapsed;
+                    ioTime += Math.Max(0, time - last[4]);
+                    ioCount += Math.Max(0, ios - last[5]);
                 }
-                previous[i] = new[] { idle, query };
+                previous[i] = new[] { idle, query, bytesRead, bytesWritten, time, ios };
             }
+            ReadBytesPerSec = read;
+            WriteBytesPerSec = write;
+            ResponseMs = ioCount > 0 ? ioTime / ioCount / 1e4 : 0;
             return best;
         }
 

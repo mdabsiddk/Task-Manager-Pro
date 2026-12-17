@@ -803,6 +803,7 @@ namespace TaskManagerPro
 
         private void BuildPages()
         {
+            AddPage("\uE9D2", "Performance", new PerformancePage());
             AddPage("\uEC4A", "Startup apps", new StartupPage());
             AddPage("\uE9F5", "Services", new ServicesPage());
             AddPage("\uEA99", "Cleaner", new CleanerPage());
