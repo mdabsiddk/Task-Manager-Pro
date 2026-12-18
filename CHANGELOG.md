@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.7.2 (2026-12-18)
+
+- **Icons for every menu, for a more finished look and easier use:**
+  - The Cleaner's tab bar has an icon on each tab (Temp files, Cache, Windows Update, System files, Recycle Bin), accent-coloured on the open tab.
+  - Every Cleaner item has its own icon: a coloured tile with a fitting glyph, and Chrome, Edge and Firefox show their own program icons.
+  - The right-click menus of Startup apps, Services and Details have an icon on every command (enable/disable, start, stop, restart, open file location, properties, ...).
+  - The icon of the open page is accent-coloured in the navigation pane.
+  - All icons come from the Windows icon font, so no image files are added and they follow the theme.
+
 ## 2.7.1 (2026-12-18)
 
 - **Cleaner with tabs.** A tab bar on top: **Temp files** (open by default), **Cache**, **Windows Update**, **System files** and **Recycle Bin**. The open tab shows its items; nothing is cleaned when the page opens, only the open tab is measured, and Clean works on that tab after a confirmation. New: *Windows log files* (CBS logs, older than a day) and a **Windows Disk Cleanup** button that opens Windows' own tool. The Recycle Bin uses the shell API Windows provides; everything else is deletion in folders Windows' own Disk Cleanup and Storage Sense also clear.

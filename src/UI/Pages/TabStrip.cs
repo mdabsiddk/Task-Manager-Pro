@@ -15,6 +15,7 @@ namespace TaskManagerPro
         public event EventHandler SelectionChanged;
 
         private readonly List<string> titles = new List<string>();
+        private readonly List<string> glyphs = new List<string>();
         private readonly float scale;
         private int selected, hover = -1;
 
@@ -36,8 +37,19 @@ namespace TaskManagerPro
 
         public void Add(string title)
         {
+            Add(null, title);
+        }
+
+        public void Add(string glyph, string title)
+        {
             titles.Add(title);
+            glyphs.Add(glyph);
             Invalidate();
+        }
+
+        private int IconWidth(int i)
+        {
+            return glyphs[i] == null ? 0 : S(24);
         }
 
         public int SelectedIndex
@@ -55,8 +67,8 @@ namespace TaskManagerPro
         private Rectangle TabRect(int i)
         {
             int x = S(12);
-            for (int k = 0; k < i; k++) x += TextRenderer.MeasureText(titles[k], Font).Width + S(32);
-            return new Rectangle(x, S(4), TextRenderer.MeasureText(titles[i], Font).Width + S(24), Height - S(8));
+            for (int k = 0; k < i; k++) x += TextRenderer.MeasureText(titles[k], Font).Width + IconWidth(k) + S(32);
+            return new Rectangle(x, S(4), TextRenderer.MeasureText(titles[i], Font).Width + IconWidth(i) + S(24), Height - S(8));
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -74,7 +86,14 @@ namespace TaskManagerPro
                     using (GraphicsPath path = ToolbarButton.Round(new Rectangle(r.X, r.Y, r.Width - 1, r.Height - S(4)), S(4)))
                     using (var b = new SolidBrush(p.Hover)) g.FillPath(b, path);
                 }
-                TextRenderer.DrawText(g, titles[i], Font, new Rectangle(r.X, r.Y, r.Width, r.Height - S(2)), sel ? p.Text : p.SubText,
+                int iconWidth = IconWidth(i);
+                if (glyphs[i] != null)
+                {
+                    using (Font icon = Theme.IconFont(11f))
+                        TextRenderer.DrawText(g, glyphs[i], icon, new Rectangle(r.X + S(10), r.Y, S(22), r.Height - S(2)), sel ? p.Accent : p.SubText,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                }
+                TextRenderer.DrawText(g, titles[i], Font, new Rectangle(r.X + iconWidth, r.Y, r.Width - iconWidth, r.Height - S(2)), sel ? p.Text : p.SubText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
                 if (sel)
                 {

@@ -39,7 +39,7 @@ namespace TaskManagerPro
             btnEnd.Enabled = false;
             AddButton("", "Run new task", "Start a program.", delegate { ProcessActions.RunNewTask(FindForm() == null ? IntPtr.Zero : FindForm().Handle); });
 
-            menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), ShowImageMargin = false };
+            menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), ShowImageMargin = true };
             table.SelectionChanged += delegate { btnEnd.Enabled = table.SelectedRow != null; };
             table.ContextRequested += (s, e) => ShowMenu(e.Row, e.ScreenLocation);
             table.KeyDown += (s, e) => { if (e.KeyCode == Keys.Delete) EndSelected(); };
@@ -133,9 +133,9 @@ namespace TaskManagerPro
         {
             var p = row.Tag as ProcInfo;
             if (p == null) return;
-            menu.Items.Clear();
-            menu.Items.Add("End task", null, delegate { EndSelected(); });
-            var priority = new ToolStripMenuItem("Set priority");
+            GlyphIcons.Clear(menu);
+            menu.Items.Add(GlyphIcons.Item("End task", "\uE10A", delegate { EndSelected(); }));
+            var priority = GlyphIcons.Item("Set priority", "\uE8AB", null);
             priority.DropDownItems.Add("High", null, delegate { SetPriority(p, 0x80); });
             priority.DropDownItems.Add("Above normal", null, delegate { SetPriority(p, 0x8000); });
             priority.DropDownItems.Add("Normal", null, delegate { SetPriority(p, 0x20); });
@@ -148,8 +148,8 @@ namespace TaskManagerPro
             {
                 string path = info.Path;
                 menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add("Open file location", null, delegate { ProcessActions.OpenFileLocation(path); });
-                menu.Items.Add("Properties", null, delegate { ProcessActions.ShowProperties(path); });
+                menu.Items.Add(GlyphIcons.Item("Open file location", "\uE8B7", delegate { ProcessActions.OpenFileLocation(path); }));
+                menu.Items.Add(GlyphIcons.Item("Properties", "\uE946", delegate { ProcessActions.ShowProperties(path); }));
             }
             menu.Show(screen);
         }

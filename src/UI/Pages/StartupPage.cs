@@ -229,7 +229,7 @@ namespace TaskManagerPro
             toggle.Enabled = false;
             AddButton("\uE72C", "Refresh", "Read the startup list again.", delegate { Load(); });
 
-            menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), ShowImageMargin = false };
+            menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), ShowImageMargin = true };
             table.SelectionChanged += delegate { UpdateButton(); };
             table.ContextRequested += (s, e) => ShowMenu(e.Row, e.ScreenLocation);
             table.RowActivated += delegate { Toggle(); };
@@ -303,11 +303,11 @@ namespace TaskManagerPro
         {
             var e = row.Tag as StartupEntry;
             if (e == null) return;
-            menu.Items.Clear();
-            menu.Items.Add(e.Enabled ? "Disable" : "Enable", null, delegate { Toggle(); });
+            GlyphIcons.Clear(menu);
+            menu.Items.Add(GlyphIcons.Item(e.Enabled ? "Disable" : "Enable", e.Enabled ? "\uE7E8" : "\uE73E", delegate { Toggle(); }));
             if (!string.IsNullOrEmpty(e.Path) && File.Exists(e.Path))
-                menu.Items.Add("Open file location", null, delegate { ProcessActions.OpenFileLocation(e.Path); });
-            menu.Items.Add("Copy command", null, delegate { try { Clipboard.SetText(e.Command); } catch (Exception ex) { Log.Error("Copy", ex); } });
+                menu.Items.Add(GlyphIcons.Item("Open file location", "\uE8B7", delegate { ProcessActions.OpenFileLocation(e.Path); }));
+            menu.Items.Add(GlyphIcons.Item("Copy command", "\uE8C8", delegate { try { Clipboard.SetText(e.Command); } catch (Exception ex) { Log.Error("Copy", ex); } }));
             menu.Show(screen);
         }
 

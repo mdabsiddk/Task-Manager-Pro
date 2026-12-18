@@ -15,6 +15,9 @@ namespace TaskManagerPro
     {
         public string Id, Name, Description;
         public string Group;                 // the tab it belongs to
+        public string Glyph;                 // icon-font glyph of its row icon
+        public Color Color;                  // colour of the icon tile
+        public string Program;               // browsers: the program whose own icon is shown (App Paths name)
         public Func<List<string>> Folders;   // folders whose content is removed (the folders themselves stay)
         public Func<List<string>> Files;     // single files (for example a memory dump)
         public bool OldOnly;                 // only files not changed for a day: keeps what a running installer still needs
@@ -54,30 +57,30 @@ namespace TaskManagerPro
             string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             return new List<CleanTarget>
             {
-                new CleanTarget { Id = "temp", Group = "Temp files", Name = "Temporary files (your account)", Description = "Left behind by programs and installers. Only files older than a day.",
+                new CleanTarget { Id = "temp", Glyph = "\uE7C3", Color = Color.FromArgb(0, 120, 212), Group = "Temp files", Name = "Temporary files (your account)", Description = "Left behind by programs and installers. Only files older than a day.",
                     OldOnly = true, Folders = () => One(Path.GetTempPath()) },
-                new CleanTarget { Id = "wintemp", Group = "Temp files", Name = "Windows temporary files", Description = "The system's temporary folder. Only files older than a day.",
+                new CleanTarget { Id = "wintemp", Glyph = "\uE7F4", Color = Color.FromArgb(0, 99, 177), Group = "Temp files", Name = "Windows temporary files", Description = "The system's temporary folder. Only files older than a day.",
                     OldOnly = true, Folders = () => One(Path.Combine(win, "Temp")) },
-                new CleanTarget { Id = "update", Group = "Windows Update", Name = "Windows Update downloads", Description = "Update files already installed. Windows downloads again if it needs them.",
+                new CleanTarget { Id = "update", Glyph = "\uE895", Color = Color.FromArgb(16, 124, 16), Group = "Windows Update", Name = "Windows Update downloads", Description = "Update files already installed. Windows downloads again if it needs them.",
                     Folders = () => One(Path.Combine(win, @"SoftwareDistribution\Download")) },
-                new CleanTarget { Id = "delivery", Group = "Windows Update", Name = "Delivery Optimization files", Description = "Windows Update files kept to share with other PCs.",
+                new CleanTarget { Id = "delivery", Glyph = "\uE774", Color = Color.FromArgb(0, 153, 188), Group = "Windows Update", Name = "Delivery Optimization files", Description = "Windows Update files kept to share with other PCs.",
                     Folders = () => One(Path.Combine(win, @"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache")) },
-                new CleanTarget { Id = "wer", Group = "System files", Name = "Windows error reports", Description = "Crash reports waiting to be sent or already sent.",
+                new CleanTarget { Id = "wer", Glyph = "\uE7BA", Color = Color.FromArgb(202, 80, 16), Group = "System files", Name = "Windows error reports", Description = "Crash reports waiting to be sent or already sent.",
                     Folders = () => Many(Path.Combine(data, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(data, @"Microsoft\Windows\WER\ReportQueue"),
                                          Path.Combine(local, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(local, @"Microsoft\Windows\WER\ReportQueue")) },
-                new CleanTarget { Id = "dumps", Group = "System files", Name = "System error memory dumps", Description = "Files written when Windows crashed. Only useful for diagnosing the crash.",
+                new CleanTarget { Id = "dumps", Glyph = "\uE9D9", Color = Color.FromArgb(118, 118, 118), Group = "System files", Name = "System error memory dumps", Description = "Files written when Windows crashed. Only useful for diagnosing the crash.",
                     Files = () => One(Path.Combine(win, "MEMORY.DMP")), Folders = () => One(Path.Combine(win, "Minidump")) },
-                new CleanTarget { Id = "logs", Group = "System files", Name = "Windows log files", Description = "Setup and servicing logs (CBS). Only files older than a day.",
+                new CleanTarget { Id = "logs", Glyph = "\uE8E4", Color = Color.FromArgb(105, 121, 126), Group = "System files", Name = "Windows log files", Description = "Setup and servicing logs (CBS). Only files older than a day.",
                     OldOnly = true, Folders = () => One(Path.Combine(win, @"Logs\CBS")) },
-                new CleanTarget { Id = "shader", Group = "Cache", Name = "DirectX shader cache", Description = "Graphics data rebuilt automatically by games and apps.",
+                new CleanTarget { Id = "shader", Glyph = "\uE7FC", Color = Color.FromArgb(136, 23, 152), Group = "Cache", Name = "DirectX shader cache", Description = "Graphics data rebuilt automatically by games and apps.",
                     Folders = () => One(Path.Combine(local, "D3DSCache")) },
-                new CleanTarget { Id = "chrome", Group = "Cache", Name = "Google Chrome cache", Description = "Cached web files only. Close Chrome for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "chrome", Glyph = "\uE774", Color = Color.FromArgb(0, 120, 212), Program = "chrome.exe", Group = "Cache", Name = "Google Chrome cache", Description = "Cached web files only. Close Chrome for a full clean. Passwords, history and cookies stay.",
                     Folders = () => ChromiumCaches(Path.Combine(local, @"Google\Chrome\User Data")) },
-                new CleanTarget { Id = "edge", Group = "Cache", Name = "Microsoft Edge cache", Description = "Cached web files only. Close Edge for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "edge", Glyph = "\uE774", Color = Color.FromArgb(0, 120, 212), Program = "msedge.exe", Group = "Cache", Name = "Microsoft Edge cache", Description = "Cached web files only. Close Edge for a full clean. Passwords, history and cookies stay.",
                     Folders = () => ChromiumCaches(Path.Combine(local, @"Microsoft\Edge\User Data")) },
-                new CleanTarget { Id = "firefox", Group = "Cache", Name = "Mozilla Firefox cache", Description = "Cached web files only. Close Firefox for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "firefox", Glyph = "\uE774", Color = Color.FromArgb(230, 96, 0), Program = "firefox.exe", Group = "Cache", Name = "Mozilla Firefox cache", Description = "Cached web files only. Close Firefox for a full clean. Passwords, history and cookies stay.",
                     Folders = () => FirefoxCaches(Path.Combine(local, @"Mozilla\Firefox\Profiles")) },
-                new CleanTarget { Id = "recycle", Group = "Recycle Bin", Name = "Recycle Bin", Description = "Files you deleted. They can't be restored afterwards.", RecycleBin = true, Selected = false }
+                new CleanTarget { Id = "recycle", Glyph = "\uE74D", Color = Color.FromArgb(0, 153, 188), Group = "Recycle Bin", Name = "Recycle Bin", Description = "Files you deleted. They can't be restored afterwards.", RecycleBin = true, Selected = false }
             };
         }
 
@@ -311,6 +314,7 @@ namespace TaskManagerPro
         private readonly ToolbarButton btnClean, btnScan;
         private readonly List<CleanTarget> targets = Cleaner.Targets();
         private readonly List<string> groups = new List<string> { "Temp files", "Cache", "Windows Update", "System files", "Recycle Bin" };
+        private readonly string[] groupGlyphs = { "\uE7C3", "\uE7B8", "\uE895", "\uE90F", "\uE74D" };
         private readonly HashSet<string> scanned = new HashSet<string>();
         private readonly HashSet<string> scanning = new HashSet<string>();
         private string group = "Temp files";
@@ -323,7 +327,7 @@ namespace TaskManagerPro
             table.Columns.Add(new TableColumn { Title = "Files", Width = 90, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "What it is", Width = 0 });
             tabs = new TabStrip { Font = Font };
-            foreach (string g in groups) tabs.Add(g);
+            for (int i = 0; i < groups.Count; i++) tabs.Add(groupGlyphs[i], groups[i]);
             Controls.Add(table);
             Controls.Add(tabs);
             tabs.BringToFront();
@@ -372,13 +376,31 @@ namespace TaskManagerPro
             {
                 rows.Add(new TableRow
                 {
-                    Key = t.Id, Tag = t, Checked = t.Selected,
+                    Key = t.Id, Tag = t, Checked = t.Selected, Icon = RowIcon(t),
                     Cells = new[] { t.Name, t.Size < 0 ? "Measuring..." : Cleaner.FormatSize(t.Size), t.Size < 0 || (t.Size == 0 && t.Count == 0) ? "" : t.Count.ToString("N0", CultureInfo.InvariantCulture), t.Description },
                     SortValues = new double[] { 0, t.Size, t.Count, 0 }
                 });
             }
             table.SetRows(rows);
             UpdateButtons();
+        }
+
+        private static readonly Dictionary<string, Image> programIcons = new Dictionary<string, Image>();
+
+        /// <summary>A browser shows its own icon; everything else a coloured tile with a fitting glyph.</summary>
+        private static Image RowIcon(CleanTarget t)
+        {
+            if (t.Program != null)
+            {
+                Image icon;
+                if (!programIcons.TryGetValue(t.Program, out icon))
+                {
+                    icon = GlyphIcons.ProgramIcon(t.Program);
+                    programIcons[t.Program] = icon;
+                }
+                if (icon != null) return icon;
+            }
+            return GlyphIcons.Tile(t.Glyph ?? "\uE7C3", t.Color.IsEmpty ? Color.FromArgb(0, 120, 212) : t.Color);
         }
 
         private long SelectedSize()

@@ -289,7 +289,7 @@ namespace TaskManagerPro
             AddButton("", "Open Services", "Open the Windows Services console.", delegate { OpenServicesConsole(); });
             SetButtons(null);
 
-            menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), ShowImageMargin = false };
+            menu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), ShowImageMargin = true };
             table.SelectionChanged += delegate { SetButtons(Selected()); };
             table.ContextRequested += (s, e) => ShowMenu(e.Row, e.ScreenLocation);
             timer.Tick += delegate { Reload(false); };
@@ -401,16 +401,19 @@ namespace TaskManagerPro
         {
             var s = row.Tag as ServiceInfo;
             if (s == null) return;
-            menu.Items.Clear();
-            ToolStripItem start = menu.Items.Add("Start", null, delegate { Act("start"); });
-            ToolStripItem stop = menu.Items.Add("Stop", null, delegate { Act("stop"); });
-            ToolStripItem restart = menu.Items.Add("Restart", null, delegate { Act("restart"); });
+            GlyphIcons.Clear(menu);
+            ToolStripItem start = GlyphIcons.Item("Start", "\uE768", delegate { Act("start"); });
+            ToolStripItem stop = GlyphIcons.Item("Stop", "\uE71A", delegate { Act("stop"); });
+            ToolStripItem restart = GlyphIcons.Item("Restart", "\uE72C", delegate { Act("restart"); });
+            menu.Items.Add(start);
+            menu.Items.Add(stop);
+            menu.Items.Add(restart);
             start.Enabled = s.State == 1;
             stop.Enabled = restart.Enabled = s.CanStop;
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Open Services", null, delegate { OpenServicesConsole(); });
+            menu.Items.Add(GlyphIcons.Item("Open Services", "\uE713", delegate { OpenServicesConsole(); }));
             if (s.Pid > 0 && GoToDetails != null)
-                menu.Items.Add("Go to details", null, delegate { GoToDetails(this, new PidEventArgs(s.Pid)); });
+                menu.Items.Add(GlyphIcons.Item("Go to details", "\uE8AD", delegate { GoToDetails(this, new PidEventArgs(s.Pid)); }));
             menu.Show(screen);
         }
 

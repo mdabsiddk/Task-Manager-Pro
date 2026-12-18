@@ -142,7 +142,7 @@ namespace TaskManagerPro
                 using (GraphicsPath bar = ToolbarButton.Round(new Rectangle(r.X + S(1), r.Y + S(10), S(3), r.Height - S(20)), S(1)))
                     g.FillPath(b, bar);
             }
-            TextRenderer.DrawText(g, glyph, glyphFont, new Rectangle(r.X + S(6), r.Y, S(32), r.Height), p.Text,
+            TextRenderer.DrawText(g, glyph, glyphFont, new Rectangle(r.X + S(6), r.Y, S(32), r.Height), isSelected ? p.Accent : p.Text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             if (title != null)
             {
