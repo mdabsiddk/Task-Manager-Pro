@@ -75,7 +75,32 @@ Windows 11-এর **Smart App Control** চালু থাকলে অ্য�
 
 - **কারণ:** প্রোগ্রামটি এখনো **code-signed নয়**। Smart App Control অপরিচিত ও স্বাক্ষরবিহীন প্রোগ্রাম আটকায়। এটি ভাইরাস ধরা পড়া নয়।
 - **কোনো একটি অ্যাপের জন্য ছাড় (exception) দেওয়ার উপায় নেই** ([Microsoft FAQ](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003))।
-- **আপনার করার মতো:** অ্যাপটি চালাতে হলে **Windows Security → App & browser control → Smart App Control** থেকে সেটি বন্ধ করতে হবে। এতে পুরো কম্পিউটারের একটি সুরক্ষা বন্ধ হয়, তাই ভেবে সিদ্ধান্ত নিন।
+- **আপনার করার মতো:** অ্যাপটি চালাতে হলে Smart App Control বন্ধ করতে হবে। এতে পুরো কম্পিউটারের একটি সুরক্ষা বন্ধ হয়, তাই ভেবে সিদ্ধান্ত নিন। ধাপগুলো নিচে।
+
+#### Smart App Control বন্ধ করার ধাপ (Windows 11)
+
+**আগে দেখে নিন এটা চালু কি না:** Start মেনুতে **Smart App Control** লিখে সার্চ করুন, অথবা PowerShell-এ এই কমান্ড চালান:
+
+```powershell
+(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy').VerifiedAndReputablePolicyState
+```
+
+`0` মানে বন্ধ (অ্যাপ চলবে), `1` মানে চালু (অ্যাপ আটকাবে), `2` মানে **Evaluation** মোড (Windows এখনো দেখছে; এটাও অপরিচিত অ্যাপ আটকাতে পারে)।
+
+**বন্ধ করতে:**
+
+1. **Start** বাটন চাপুন, তারপর **Settings** (সেটিংস) খুলুন। (শর্টকাট: `Win + I`)
+2. বাঁ পাশের মেনু থেকে **Privacy & security** চাপুন।
+3. **Windows Security** চাপুন, তারপর **Open Windows Security** বাটন চাপুন। (সরাসরি যেতে চাইলে Start-এ **Windows Security** লিখে সার্চ করুন।)
+4. Windows Security-র বাঁ পাশে **App & browser control** চাপুন।
+5. **Smart App Control settings** চাপুন। (ডান পাশে **Reputation-based protection** পেজের নিচের দিকে থাকে।)
+6. তিনটি অপশন দেখবেন: **On**, **Evaluation**, **Off**। **Off** বেছে নিন।
+7. **User Account Control** প্রশ্ন করলে **Yes** চাপুন।
+8. এখন আবার ইনস্টল করুন (ওপরের পদ্ধতি ১ বা ২)। কম্পিউটার রিস্টার্ট লাগে না।
+
+> ⚠️ **জেনে রাখুন:** সাধারণত Smart App Control একবার **Off** করলে আর **On** করা যায় না; আবার চালু করতে Windows রিসেট বা নতুন করে ইনস্টল করতে হয়। (Microsoft ভবিষ্যতে এটা বদলাতে পারে। বন্ধ করার আগে একই পেজে আবার চালু করার কোনো অপশন আছে কি না দেখে নিন।)
+> বন্ধ করলেও **Microsoft Defender Antivirus ও SmartScreen চালু থাকে**, তাই কম্পিউটার একেবারে অরক্ষিত হয় না। কিন্তু Smart App Control-এর বাড়তি সুরক্ষাটুকু আর থাকে না।
+> যাঁরা এটা বন্ধ করতে চান না, তাঁরা অ্যাপের **code-signed** সংস্করণের জন্য অপেক্ষা করতে পারেন। বিনা খরচে স্বাক্ষরের জন্য আবেদন করা আছে (নিচে "Code signing policy" দেখুন)। স্বাক্ষর পাওয়া গেলে Smart App Control বন্ধ করার দরকার হবে না।
 - **অ্যাপ ব্লক থাকা অবস্থায় আগের লিমিট সরাতে:** আনইনস্টল করুন। আনইনস্টলার প্রোগ্রাম না চালিয়েই সব লিমিট মুছে দেয়।
 
 ### পদ্ধতি ৩: সোর্স কোড থেকে

@@ -65,7 +65,9 @@ if errorlevel 1 (
     echo.
     echo [X] Windows did not allow %EXE_NAME% to run. Nothing was changed.
     echo     This is usually Smart App Control: it blocks apps that are not code-signed,
-    echo     and it has no exception for a single app. Details:
+    echo     and it has no exception for a single app. To turn it off: Settings ^> Privacy ^& security
+    echo     ^> Windows Security ^> App ^& browser control ^> Smart App Control settings ^> Off.
+    echo     Step by step guide:
     echo     https://github.com/mdabsiddk/Task-Manager-Pro#smart-app-control
     goto :fail
 )

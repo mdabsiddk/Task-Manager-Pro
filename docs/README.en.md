@@ -138,6 +138,23 @@ With the PowerShell command, only step 4 appears. Checksums are in `SHA256SUMS.t
 ### Blocked by Smart App Control
 If Windows says *"An Application Control policy has blocked this file"*, Smart App Control is on and has blocked the program because it is **not code-signed** yet. It is not a malware detection. There is [no exception for a single app](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003): either the app is signed with a certificate from a trusted provider, or Smart App Control is turned off (Windows Security → App & browser control), which removes that protection for the whole PC. Building from source does not help: your own build is unsigned too. The installer checks this first and changes nothing if the program may not run; the uninstaller removes all limits even when the program is blocked.
 
+**How to turn Smart App Control off (Windows 11)**
+
+First check whether it is on: search **Smart App Control** in the Start menu, or run
+
+`(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy').VerifiedAndReputablePolicyState`
+
+`0` = off (the app runs), `1` = on (the app is blocked), `2` = evaluation mode (Windows is still learning; it can block unknown apps too).
+
+1. Open **Settings** (`Win + I`) and choose **Privacy & security**.
+2. Choose **Windows Security**, then **Open Windows Security**. (Or search *Windows Security* in the Start menu.)
+3. In Windows Security choose **App & browser control** on the left.
+4. Choose **Smart App Control settings** (under *Reputation-based protection*).
+5. Select **Off** (the choices are *On*, *Evaluation*, *Off*) and confirm the **User Account Control** prompt with **Yes**.
+6. Run the installer again. No restart is needed.
+
+Know before you do it: once Smart App Control is turned off it usually **cannot be turned back on** without resetting or reinstalling Windows (Microsoft may change this; the same page shows whether turning it on again is offered). Microsoft Defender Antivirus and SmartScreen stay on. If you would rather keep it on, wait for a code-signed release (a free signing application is pending, see *Code signing policy*).
+
 ### Signing a release (maintainers)
 Get a code-signing certificate from a trusted provider (Microsoft's [options](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control); a self-signed certificate does not count). With it in the Windows certificate store:
 
