@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.7.4 (2026-12-18)
+
+- 
+
+## 2.7.4 (2026-12-18)
+
+- **Cleaner: the Recycle Bin now shows what is in it.** The size query for the Recycle Bin passed a structure of the wrong size to Windows, so Windows refused and the bin always looked empty (0 B). Fixed; the count and size now match Explorer's.
+- **Cleaner runs Windows' own cleaners.** The cleaners that Disk Cleanup uses (Delivery Optimization files, thumbnails, update cleanup, setup and upgrade leftovers, Defender and others) are listed under the matching tab and run through the same Windows interface (`IEmptyVolumeCache`). They run in a separate helper process, so a fault in one cannot close the window. They are not ticked by default, and your Downloads folder is never offered. Delivery Optimization now shows its real size (it showed 0 B before: our own folder path was wrong).
+- **Cleaner: Windows' rule for temporary files.** Only files not written or opened for 7 days are removed (before: one day). This is the rule of Windows' own temporary-files cleaner; the size shown now matches Disk Cleanup's.
+
+
 ## 2.7.3 (2026-12-18)
 
 - **Cleaner: a clear Clean button.** Under the list there is now an action bar: on the left what is ticked and how much will be freed, on the right a large **red Clean button** (greyed out when nothing is ticked). Pressing it asks for a confirmation first. Before, the only Clean button was a small flat one in the top-right corner, easy to miss.

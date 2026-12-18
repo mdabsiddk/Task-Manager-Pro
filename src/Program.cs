@@ -20,6 +20,9 @@ namespace TaskManagerPro
     ///   --register-updates  (installer) creates or removes the sign-in and weekly update tasks per the settings
     ///   --restore-all    emergency: closes the window, restores every app and pauses all limits
     ///   --toast kind title message   shows one notice card (used by the background engine)
+    ///   --cleaners-scan  lists Windows' own Disk Cleanup cleaners with their sizes (used by the Cleaner page; runs
+    ///                    in this separate process so that a fault inside a Windows cleaner can't take the window down)
+    ///   --cleaners-purge key...   runs those Windows cleaners
     ///   --probe          does nothing and exits: the installer uses it to see whether Windows lets this file run
     /// This class must not touch WinForms types, so the engine never loads WinForms.
     /// </summary>
@@ -34,6 +37,7 @@ namespace TaskManagerPro
             try
             {
                 if (HasArg(args, "--probe")) return 0;
+                if (HasArg(args, "--cleaners-scan") || HasArg(args, "--cleaners-purge")) return RunCleaners(args);
                 if (HasArg(args, "--ui")) return RunUi();
                 if (HasArg(args, "--toast")) return RunToast(args);
                 if (HasArg(args, "--engine")) return Engine.Run(HasArg(args, "--show"));
@@ -138,6 +142,18 @@ namespace TaskManagerPro
         private static int RunUi()
         {
             return UiApp.Run();
+        }
+
+        private static int RunCleaners(string[] args)
+        {
+            using (var output = new System.IO.StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false)))
+            {
+                int purge = Array.IndexOf(args, "--cleaners-purge");
+                if (purge < 0) return WindowsCleaners.RunScan(output);
+                var keys = new List<string>();
+                for (int i = purge + 1; i < args.Length; i++) keys.Add(args[i]);
+                return WindowsCleaners.RunPurge(keys, output);
+            }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

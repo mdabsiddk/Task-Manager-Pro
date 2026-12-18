@@ -22,6 +22,7 @@ namespace TaskManagerPro
         public Func<List<string>> Files;     // single files (for example a memory dump)
         public bool OldOnly;                 // only files not changed for a day: keeps what a running installer still needs
         public bool RecycleBin;              // handled by the shell
+        public string WindowsKey;            // a cleaner Windows itself provides (Disk Cleanup); run by the helper process
         public bool Selected = true;
         public long Size = -1;               // -1 = not measured yet
         public int Count;
@@ -32,21 +33,55 @@ namespace TaskManagerPro
     /// error reports, memory dumps, shader and browser caches (never cookies, history or passwords), and the Recycle Bin.
     /// Rules that keep it safe: nothing is removed until it has been listed and confirmed; a file that is in use is
     /// left alone (the delete simply fails); folders behind links or junctions are never entered; temporary
-    /// folders are only cleaned of files older than a day.
+    /// folders are only cleaned of files not used for 7 days (the rule Windows' own temporary-files cleaner has,
+    /// its LastAccess value). The cleaners Windows ships for Disk Cleanup are run as Windows runs them.
     /// </summary>
     internal static class Cleaner
     {
-        private static readonly TimeSpan MinAge = TimeSpan.FromDays(1);
+        private static readonly TimeSpan MinAge = TimeSpan.FromDays(7);
 
-        [StructLayout(LayoutKind.Sequential, Pack = 4)]
-        private struct SHQUERYRBINFO
+        // shellapi.h declares SHQUERYRBINFO with 8-byte packing on 64-bit Windows and 1-byte packing on 32-bit.
+        // Passing the wrong size makes SHQueryRecycleBin fail with E_INVALIDARG, and the bin looked empty.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RbInfo64
         {
             public int cbSize;
             public long i64Size, i64NumItems;
         }
 
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-        private static extern int SHQueryRecycleBin(string root, ref SHQUERYRBINFO info);
+        [StructLayout(LayoutKind.Sequential, Pack = 1)]
+        private struct RbInfo32
+        {
+            public int cbSize;
+            public long i64Size, i64NumItems;
+        }
+
+        [DllImport("shell32.dll", EntryPoint = "SHQueryRecycleBinW", CharSet = CharSet.Unicode)]
+        private static extern int SHQueryRecycleBin64(string root, ref RbInfo64 info);
+        [DllImport("shell32.dll", EntryPoint = "SHQueryRecycleBinW", CharSet = CharSet.Unicode)]
+        private static extern int SHQueryRecycleBin32(string root, ref RbInfo32 info);
+
+        /// <summary>Size and item count of the Recycle Bins of all drives (what Explorer shows). False if Windows refuses.</summary>
+        public static bool QueryRecycleBin(out long size, out long items)
+        {
+            size = 0;
+            items = 0;
+            if (IntPtr.Size == 8)
+            {
+                var info = new RbInfo64 { cbSize = Marshal.SizeOf(typeof(RbInfo64)) };
+                if (SHQueryRecycleBin64(null, ref info) != 0) return false;
+                size = info.i64Size;
+                items = info.i64NumItems;
+            }
+            else
+            {
+                var info = new RbInfo32 { cbSize = Marshal.SizeOf(typeof(RbInfo32)) };
+                if (SHQueryRecycleBin32(null, ref info) != 0) return false;
+                size = info.i64Size;
+                items = info.i64NumItems;
+            }
+            return true;
+        }
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         private static extern int SHEmptyRecycleBin(IntPtr hwnd, string root, uint flags);
 
@@ -57,20 +92,18 @@ namespace TaskManagerPro
             string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             return new List<CleanTarget>
             {
-                new CleanTarget { Id = "temp", Glyph = "\uE7C3", Color = Color.FromArgb(0, 120, 212), Group = "Temp files", Name = "Temporary files (your account)", Description = "Left behind by programs and installers. Only files older than a day.",
+                new CleanTarget { Id = "temp", Glyph = "\uE7C3", Color = Color.FromArgb(0, 120, 212), Group = "Temp files", Name = "Temporary files (your account)", Description = "Left behind by programs and installers. Only files not used for 7 days.",
                     OldOnly = true, Folders = () => One(Path.GetTempPath()) },
-                new CleanTarget { Id = "wintemp", Glyph = "\uE7F4", Color = Color.FromArgb(0, 99, 177), Group = "Temp files", Name = "Windows temporary files", Description = "The system's temporary folder. Only files older than a day.",
+                new CleanTarget { Id = "wintemp", Glyph = "\uE7F4", Color = Color.FromArgb(0, 99, 177), Group = "Temp files", Name = "Windows temporary files", Description = "The system's temporary folder. Only files not used for 7 days.",
                     OldOnly = true, Folders = () => One(Path.Combine(win, "Temp")) },
                 new CleanTarget { Id = "update", Glyph = "\uE895", Color = Color.FromArgb(16, 124, 16), Group = "Windows Update", Name = "Windows Update downloads", Description = "Update files already installed. Windows downloads again if it needs them.",
                     Folders = () => One(Path.Combine(win, @"SoftwareDistribution\Download")) },
-                new CleanTarget { Id = "delivery", Glyph = "\uE774", Color = Color.FromArgb(0, 153, 188), Group = "Windows Update", Name = "Delivery Optimization files", Description = "Windows Update files kept to share with other PCs.",
-                    Folders = () => One(Path.Combine(win, @"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache")) },
                 new CleanTarget { Id = "wer", Glyph = "\uE7BA", Color = Color.FromArgb(202, 80, 16), Group = "System files", Name = "Windows error reports", Description = "Crash reports waiting to be sent or already sent.",
                     Folders = () => Many(Path.Combine(data, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(data, @"Microsoft\Windows\WER\ReportQueue"),
                                          Path.Combine(local, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(local, @"Microsoft\Windows\WER\ReportQueue")) },
                 new CleanTarget { Id = "dumps", Glyph = "\uE9D9", Color = Color.FromArgb(118, 118, 118), Group = "System files", Name = "System error memory dumps", Description = "Files written when Windows crashed. Only useful for diagnosing the crash.",
                     Files = () => One(Path.Combine(win, "MEMORY.DMP")), Folders = () => One(Path.Combine(win, "Minidump")) },
-                new CleanTarget { Id = "logs", Glyph = "\uE8E4", Color = Color.FromArgb(105, 121, 126), Group = "System files", Name = "Windows log files", Description = "Setup and servicing logs (CBS). Only files older than a day.",
+                new CleanTarget { Id = "logs", Glyph = "\uE8E4", Color = Color.FromArgb(105, 121, 126), Group = "System files", Name = "Windows log files", Description = "Setup and servicing logs (CBS). Only files not used for 7 days.",
                     OldOnly = true, Folders = () => One(Path.Combine(win, @"Logs\CBS")) },
                 new CleanTarget { Id = "shader", Glyph = "\uE7FC", Color = Color.FromArgb(136, 23, 152), Group = "Cache", Name = "DirectX shader cache", Description = "Graphics data rebuilt automatically by games and apps.",
                     Folders = () => One(Path.Combine(local, "D3DSCache")) },
@@ -137,8 +170,9 @@ namespace TaskManagerPro
             int count = 0;
             if (t.RecycleBin)
             {
-                var info = new SHQUERYRBINFO { cbSize = Marshal.SizeOf(typeof(SHQUERYRBINFO)) };
-                if (SHQueryRecycleBin(null, ref info) == 0) { size = info.i64Size; count = (int)info.i64NumItems; }
+                long items;
+                if (QueryRecycleBin(out size, out items)) count = (int)items;
+                else Log.Write("SHQueryRecycleBin failed");
             }
             else
             {
@@ -178,7 +212,12 @@ namespace TaskManagerPro
                     if (t.OldOnly && applyAge)
                     {
                         DateTime stamp;
-                        try { stamp = File.GetLastWriteTimeUtc(file); }
+                        try
+                        {
+                            stamp = File.GetLastWriteTimeUtc(file);
+                            DateTime used = File.GetLastAccessTimeUtc(file);
+                            if (used > stamp) stamp = used;
+                        }
                         catch { continue; }
                         if (stamp > limit) continue;
                     }
@@ -291,6 +330,102 @@ namespace TaskManagerPro
             }
         }
 
+        // ---------------- the cleaners Windows ships (Disk Cleanup) ----------------
+
+        // Disk Cleanup shows these; they are put under the tab they belong to. Anything unlisted goes to System files.
+        private static readonly Dictionary<string, string> WindowsTabs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Delivery Optimization Files", "Windows Update" }, { "Update Cleanup", "Windows Update" }, { "Previous Installations", "Windows Update" },
+            { "Windows ESD installation files", "Windows Update" }, { "Upgrade Discarded Files", "Windows Update" }, { "Windows Upgrade Log Files", "Windows Update" },
+            { "Device Driver Packages", "Windows Update" }, { "Language Pack", "Windows Update" }, { "BranchCache", "Windows Update" },
+            { "Thumbnail Cache", "Cache" }, { "Internet Cache Files", "Cache" }, { "Downloaded Program Files", "Cache" }, { "Offline Pages Files", "Cache" },
+            { "Active Setup Temp Folders", "Temp files" }, { "Temporary Sync Files", "Temp files" }, { "Temporary Setup Files", "Temp files" }
+        };
+
+        // Not listed: this app already has its own item for them, or they are the user's own files (Downloads).
+        private static readonly HashSet<string> WindowsSkip = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Recycle Bin", "DownloadsFolder", "Temporary Files", "D3D Shader Cache", "Windows Error Reporting Files",
+            "System error memory dump files", "System error minidump files"
+        };
+
+        /// <summary>
+        /// Asks Windows' own cleaners what they could remove (read only). They run in a helper process of this exe,
+        /// as in Disk Cleanup, so a fault inside one cannot hurt the window. Slow: call it off the UI thread.
+        /// </summary>
+        public static List<CleanTarget> ScanWindows()
+        {
+            var result = new List<CleanTarget>();
+            foreach (string line in RunHelper("--cleaners-scan", TimeSpan.FromMinutes(3)))
+            {
+                string[] f = line.Split('\t');
+                if (f.Length < 5 || f[0] != "I" || WindowsSkip.Contains(f[1])) continue;
+                long size;
+                if (!long.TryParse(f[2], NumberStyles.None, CultureInfo.InvariantCulture, out size) || size <= 0) continue;
+                string tab;
+                if (!WindowsTabs.TryGetValue(f[1], out tab)) tab = "System files";
+                result.Add(new CleanTarget
+                {
+                    Id = "win:" + f[1], WindowsKey = f[1], Group = tab, Name = f[3], Description = f[4].Length > 0 ? f[4] : "Cleaned by Windows itself.",
+                    Glyph = tab == "Windows Update" ? "\uE895" : tab == "Cache" ? "\uE7B8" : tab == "Temp files" ? "\uE7C3" : "\uE713",
+                    Color = tab == "Windows Update" ? Color.FromArgb(16, 124, 16) : tab == "Cache" ? Color.FromArgb(136, 23, 152) : tab == "Temp files" ? Color.FromArgb(0, 120, 212) : Color.FromArgb(105, 121, 126),
+                    Selected = false, // as in Disk Cleanup for anything that is not plain scratch data: the user chooses
+                    Size = size
+                });
+            }
+            return result;
+        }
+
+        /// <summary>Runs the chosen Windows cleaners (helper process, as Disk Cleanup does). Returns the bytes freed.</summary>
+        public static long CleanWindows(List<CleanTarget> chosen, out int failed)
+        {
+            failed = 0;
+            var args = new StringBuilder("--cleaners-purge");
+            foreach (CleanTarget t in chosen) args.Append(" \"").Append(t.WindowsKey).Append('"');
+            long freed = 0;
+            int answered = 0;
+            foreach (string line in RunHelper(args.ToString(), TimeSpan.FromMinutes(30)))
+            {
+                string[] f = line.Split('\t');
+                if (f.Length < 3 || f[0] != "P") continue;
+                answered++;
+                long n;
+                if (long.TryParse(f[2], NumberStyles.None, CultureInfo.InvariantCulture, out n)) freed += n;
+                else failed++;
+            }
+            if (answered < chosen.Count) failed += chosen.Count - answered;
+            return freed;
+        }
+
+        private static List<string> RunHelper(string arguments, TimeSpan timeout)
+        {
+            var lines = new List<string>();
+            try
+            {
+                var psi = new System.Diagnostics.ProcessStartInfo(Application.ExecutablePath, arguments)
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+                    StandardOutputEncoding = new UTF8Encoding(false)
+                };
+                using (var p = System.Diagnostics.Process.Start(psi))
+                {
+                    p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (lines) lines.Add(e.Data); };
+                    p.BeginOutputReadLine();
+                    if (!p.WaitForExit((int)timeout.TotalMilliseconds))
+                    {
+                        Log.Write("Windows cleaners helper timed out");
+                        try { p.Kill(); } catch { }
+                    }
+                    else p.WaitForExit(); // flush the rest of the output
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Windows cleaners helper", ex);
+            }
+            lock (lines) return new List<string>(lines);
+        }
+
         public static string FormatSize(long bytes)
         {
             if (bytes < 0) return "";
@@ -321,6 +456,7 @@ namespace TaskManagerPro
         private readonly HashSet<string> scanned = new HashSet<string>();
         private readonly HashSet<string> scanning = new HashSet<string>();
         private string group = "Temp files";
+        private bool windowsScanned, windowsBusy;   // the Windows cleaners are asked once for all tabs, in a helper process
 
         public CleanerPage() : base("Cleaner")
         {
@@ -348,7 +484,7 @@ namespace TaskManagerPro
             table.BringToFront(); // z-order: table (fills), footer, tabs, header (on top)
 
             btnClean = AddButton("\uEA99", "Clean", "Remove the checked items of this tab. You are asked to confirm first.", delegate { Confirm(); });
-            btnScan = AddButton("\uE72C", "Scan again", "Measure this tab again.", delegate { Scan(group, true); });
+            btnScan = AddButton("\uE72C", "Scan again", "Measure this tab again.", delegate { windowsScanned = false; Scan(group, true); });
             AddButton("\uE713", "Windows Disk Cleanup", "Open the Disk Cleanup tool that comes with Windows.", delegate { OpenDiskCleanup(); });
             tabs.SelectionChanged += delegate { group = groups[tabs.SelectedIndex]; ShowTab(); };
             table.RowChecked += (s, e) =>
@@ -410,7 +546,7 @@ namespace TaskManagerPro
                 rows.Add(new TableRow
                 {
                     Key = t.Id, Tag = t, Checked = t.Selected, Icon = RowIcon(t),
-                    Cells = new[] { t.Name, t.Size < 0 ? "Measuring..." : Cleaner.FormatSize(t.Size), t.Size < 0 || (t.Size == 0 && t.Count == 0) ? "" : t.Count.ToString("N0", CultureInfo.InvariantCulture), t.Description },
+                    Cells = new[] { t.Name, t.Size < 0 ? "Measuring..." : Cleaner.FormatSize(t.Size), t.Size < 0 || t.Count <= 0 ? "" : t.Count.ToString("N0", CultureInfo.InvariantCulture), t.Description },
                     SortValues = new double[] { 0, t.Size, t.Count, 0 }
                 });
             }
@@ -449,7 +585,7 @@ namespace TaskManagerPro
         private void UpdateButtons()
         {
             long size = SelectedSize();
-            bool busy = scanning.Contains(group);
+            bool busy = scanning.Contains(group) || windowsBusy;
             btnClean.Text = size > 0 ? "Clean " + Cleaner.FormatSize(size) : "Clean";
             btnClean.Enabled = !busy && size > 0;
             btnScan.Enabled = !busy;
@@ -473,9 +609,10 @@ namespace TaskManagerPro
             if (scanning.Contains(tab) || (!force && scanned.Contains(tab))) return;
             scanning.Add(tab);
             scanned.Add(tab);
-            var list = targets.FindAll(t => t.Group == tab);
+            var list = targets.FindAll(t => t.Group == tab && t.WindowsKey == null); // Windows' own items come from the helper
             foreach (CleanTarget t in list) t.Size = -1;
             if (tab == group) Fill();
+            ScanWindows();
             ThreadPool.QueueUserWorkItem(delegate
             {
                 foreach (CleanTarget t in list)
@@ -486,6 +623,34 @@ namespace TaskManagerPro
                     catch (InvalidOperationException) { return; }
                 }
                 try { BeginInvoke((Action)delegate { scanning.Remove(tab); if (tab == group) UpdateButtons(); }); }
+                catch (InvalidOperationException) { }
+            });
+        }
+
+        /// <summary>
+        /// Windows' own cleaners (the ones behind Disk Cleanup) add their items to the tabs. Asked once per scan,
+        /// in a helper process; their items replace the ones from the last time.
+        /// </summary>
+        private void ScanWindows()
+        {
+            if (windowsScanned || windowsBusy) return;
+            windowsScanned = true;
+            windowsBusy = true;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<CleanTarget> found;
+                try { found = Cleaner.ScanWindows(); }
+                catch (Exception ex) { Log.Error("Scan Windows cleaners", ex); found = new List<CleanTarget>(); }
+                try
+                {
+                    BeginInvoke((Action)delegate
+                    {
+                        targets.RemoveAll(t => t.WindowsKey != null);
+                        targets.AddRange(found);
+                        windowsBusy = false;
+                        Fill();
+                    });
+                }
                 catch (InvalidOperationException) { }
             });
         }
@@ -525,8 +690,23 @@ namespace TaskManagerPro
             {
                 long freed = 0;
                 int skipped = 0;
+                var windows = chosen.FindAll(t => t.WindowsKey != null);
+                if (windows.Count > 0)
+                {
+                    try
+                    {
+                        int failed;
+                        freed += Cleaner.CleanWindows(windows, out failed);
+                        skipped += failed;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error("Clean Windows cleaners", ex);
+                    }
+                }
                 foreach (CleanTarget t in chosen)
                 {
+                    if (t.WindowsKey != null) continue;
                     try
                     {
                         int s;
@@ -543,8 +723,9 @@ namespace TaskManagerPro
                     BeginInvoke((Action)delegate
                     {
                         scanning.Remove(tab);
+                        windowsScanned = false; // sizes changed: ask Windows again
                         Toast.Show(freed > 0 ? "Freed " + Cleaner.FormatSize(freed) : "Nothing was removed",
-                            skipped > 0 ? skipped + " file" + (skipped == 1 ? " is" : "s are") + " in use and was left alone." : "Everything you chose has been removed.",
+                            skipped > 0 ? skipped + (skipped == 1 ? " item is" : " items are") + " in use or protected and was left alone." : "Everything you chose has been removed.",
                             freed > 0 ? ToastKind.Success : ToastKind.Info, "cleaner", null);
                         Scan(tab, true);
                     });
