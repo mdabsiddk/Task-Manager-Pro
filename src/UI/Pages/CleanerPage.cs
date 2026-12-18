@@ -312,6 +312,9 @@ namespace TaskManagerPro
         private readonly TabStrip tabs;
         private readonly SimpleTable table;
         private readonly ToolbarButton btnClean, btnScan;
+        private readonly Panel footer;
+        private readonly Label summary;
+        private readonly PrimaryButton cleanNow;
         private readonly List<CleanTarget> targets = Cleaner.Targets();
         private readonly List<string> groups = new List<string> { "Temp files", "Cache", "Windows Update", "System files", "Recycle Bin" };
         private readonly string[] groupGlyphs = { "\uE7C3", "\uE7B8", "\uE895", "\uE90F", "\uE74D" };
@@ -326,12 +329,23 @@ namespace TaskManagerPro
             table.Columns.Add(new TableColumn { Title = "Size", Width = 100, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "Files", Width = 90, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "What it is", Width = 0 });
+            // The action bar under the list: what is chosen, and the Clean button.
+            footer = new Panel { Dock = DockStyle.Bottom, Height = S(72) };
+            summary = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft };
+            // Red on purpose: pressing it removes files, and it must be unmistakable where to do that.
+            cleanNow = new PrimaryButton("\uEA99", "Clean now") { Font = Font, FillColor = Color.FromArgb(205, 43, 49) };
+            cleanNow.Click += delegate { Confirm(); };
+            footer.Controls.Add(summary);
+            footer.Controls.Add(cleanNow);
+            footer.Resize += delegate { LayoutFooter(); };
             tabs = new TabStrip { Font = Font };
             for (int i = 0; i < groups.Count; i++) tabs.Add(groupGlyphs[i], groups[i]);
             Controls.Add(table);
+            Controls.Add(footer);
             Controls.Add(tabs);
             tabs.BringToFront();
-            table.BringToFront(); // z-order: table (fills), tabs, header (on top)
+            footer.BringToFront();
+            table.BringToFront(); // z-order: table (fills), footer, tabs, header (on top)
 
             btnClean = AddButton("\uEA99", "Clean", "Remove the checked items of this tab. You are asked to confirm first.", delegate { Confirm(); });
             btnScan = AddButton("\uE72C", "Scan again", "Measure this tab again.", delegate { Scan(group, true); });
@@ -350,6 +364,25 @@ namespace TaskManagerPro
         {
             base.OnFontChanged(e);
             if (tabs != null) tabs.Font = Font;
+            if (cleanNow != null) { cleanNow.Font = Font; summary.Font = Font; LayoutFooter(); }
+        }
+
+        private void LayoutFooter()
+        {
+            int w = cleanNow.PreferredWidth + S(16), h = S(40);
+            cleanNow.Bounds = new Rectangle(footer.Width - w - S(24), (footer.Height - h) / 2, w, h);
+            summary.Bounds = new Rectangle(S(24), 0, Math.Max(0, cleanNow.Left - S(40)), footer.Height);
+        }
+
+        public override void ApplyTheme()
+        {
+            base.ApplyTheme();
+            if (footer == null) return;
+            Palette p = Theme.Current;
+            footer.BackColor = p.Window;
+            summary.BackColor = p.Window;
+            summary.ForeColor = p.SubText;
+            footer.Invalidate(true);
         }
 
         public override void OnActivated()
@@ -422,6 +455,16 @@ namespace TaskManagerPro
             btnScan.Enabled = !busy;
             LayoutHeader();
             btnClean.Invalidate();
+
+            // The action bar: say what will happen, and keep the Clean button where the eyes are.
+            int count = Current().FindAll(t => t.Selected && t.Size > 0).Count;
+            cleanNow.Enabled = btnClean.Enabled;
+            cleanNow.Text = size > 0 ? "Clean " + Cleaner.FormatSize(size) : "Clean now";
+            summary.Text = busy ? "Working..."
+                : size > 0 ? count + (count == 1 ? " item" : " items") + " ticked. " + Cleaner.FormatSize(size) + " will be freed. You are asked to confirm first."
+                : "Tick the items you want to remove, then press Clean.";
+            LayoutFooter();
+            cleanNow.Invalidate();
         }
 
         /// <summary>Measures the targets of one tab (once, unless asked again).</summary>

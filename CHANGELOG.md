@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.3 (2026-12-18)
+
+- **Cleaner: a clear Clean button.** Under the list there is now an action bar: on the left what is ticked and how much will be freed, on the right a large **red Clean button** (greyed out when nothing is ticked). Pressing it asks for a confirmation first. Before, the only Clean button was a small flat one in the top-right corner, easy to miss.
+
 ## 2.7.2 (2026-12-18)
 
 - **Icons for every menu, for a more finished look and easier use:**

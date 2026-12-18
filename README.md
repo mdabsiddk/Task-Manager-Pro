@@ -150,7 +150,7 @@ Test-Path "$env:ProgramFiles\TaskManagerPro\TaskManagerPro.exe"
 | **Users** | কোন কোন ইউজার সাইন-ইন আছেন ও তাঁদের মোট ব্যবহার; **Disconnect** ও **Sign out** |
 | **Details** | প্রতিটি প্রসেস এক লাইনে: PID, ইউজার, CPU, মেমোরি; **End task**, **Set priority** |
 | **Services** | Windows সার্ভিসের তালিকা; **Start / Stop / Restart** |
-| **Cleaner** | ওপরে ট্যাব-বার: **Temp files** (ডিফল্টে খোলা), **Cache**, **Windows Update**, **System files**, **Recycle Bin**। যে ট্যাব খুলবেন, তার আইটেম আকারসহ নিচে দেখায়; টিক দিয়ে Clean চাপলে নিশ্চিতকরণ চায়। **Windows Disk Cleanup** বোতামে Windows-এর নিজস্ব টুল খোলে |
+| **Cleaner** | ওপরে ট্যাব-বার: **Temp files** (ডিফল্টে খোলা), **Cache**, **Windows Update**, **System files**, **Recycle Bin**। যে ট্যাব খুলবেন, তার আইটেম আকারসহ নিচে দেখায়; টিক দিয়ে নিচের **লাল Clean বোতাম** চাপলে (কত খালি হবে তা লেখা থাকে) নিশ্চিতকরণ চায়। **Windows Disk Cleanup** বোতামে Windows-এর নিজস্ব টুল খোলে |
 
 **Cleaner নিরাপদ:** খুললে কিছুই মোছে না, আর শুধু খোলা ট্যাবটি মাপে। Recycle Bin-এর জন্য Windows-এর নিজস্ব API ব্যবহার করে, বাকিগুলোর জন্য শুধু সেই ফোল্ডার যেগুলো Windows-এর Disk Cleanup/Storage Sense-ও পরিষ্কার করে। মোছার আগে সব কিছু আকারসহ তালিকায় দেখায় এবং আপনার নিশ্চিতকরণ নেয়। ব্যবহারে থাকা ফাইল ছোঁয় না, লিংক/জাংশনের ভেতরে ঢোকে না, Temp ফোল্ডারের শুধু ১ দিনের পুরোনো ফাইল মোছে। ব্রাউজারের শুধু ক্যাশ যায়; পাসওয়ার্ড, হিস্ট্রি ও কুকি থাকে। Recycle Bin ডিফল্টে টিক দেওয়া থাকে না।
 
