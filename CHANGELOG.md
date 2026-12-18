@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.1 (2026-12-18)
+
+- **Cleaner with tabs.** A tab bar on top: **Temp files** (open by default), **Cache**, **Windows Update**, **System files** and **Recycle Bin**. The open tab shows its items; nothing is cleaned when the page opens, only the open tab is measured, and Clean works on that tab after a confirmation. New: *Windows log files* (CBS logs, older than a day) and a **Windows Disk Cleanup** button that opens Windows' own tool. The Recycle Bin uses the shell API Windows provides; everything else is deletion in folders Windows' own Disk Cleanup and Storage Sense also clear.
+
 ## 2.7.0 (2026-12-17)
 
 - **New pages, laid out like the Windows 11 Task Manager.** A navigation pane on the left (it collapses to icons) opens them; each one uses the same Windows API as the Windows Task Manager and does nothing while it is hidden:

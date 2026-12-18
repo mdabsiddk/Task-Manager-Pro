@@ -68,9 +68,9 @@ A navigation pane on the left (collapse it with the menu button) opens the pages
 | **Users** | Signed-in users with their total CPU, memory, disk and network; click a user to see their processes; **Disconnect** and **Sign out** | Terminal Services (`WTS…`) |
 | **Details** | Every process on one line: name, PID, status, user name, CPU, memory, description; **End task**, **Set priority**, open file location | Process token (`LookupAccountSid`), `SetPriorityClass` |
 | **Services** | Name, PID, description, status, group; **Start**, **Stop**, **Restart**, **Go to details**, **Open Services** | Service Control Manager (`EnumServicesStatusEx`, `StartService`, `ControlService`) |
-| **Cleaner** | Removes what Windows treats as disposable: temporary files, Windows Update downloads, error reports, memory dumps, shader and browser caches, the Recycle Bin | Plain file deletion and the shell's `SHEmptyRecycleBin` |
+| **Cleaner** | A tab bar on top: **Temp files** (open by default), **Cache**, **Windows Update**, **System files**, **Recycle Bin**. The chosen tab lists its items with sizes; you tick, press Clean and confirm. A **Windows Disk Cleanup** button opens Windows' own tool | The shell's `SHQueryRecycleBin` / `SHEmptyRecycleBin` for the Recycle Bin; for the rest, only the folders Windows' own Disk Cleanup and Storage Sense clear, with ordinary file deletion |
 
-**The Cleaner is careful.** Nothing is removed before it is listed with its size and you confirm. Files that are in use are left alone. Folders behind links or junctions are never entered. Temporary folders are only cleaned of files older than a day. Browser caches are only cached web files: passwords, history and cookies stay. The Recycle Bin is not ticked by default.
+**The Cleaner is careful.** Opening it removes nothing, and only the open tab is measured. Nothing is removed before it is listed with its size and you confirm. Files that are in use are left alone. Folders behind links or junctions are never entered. Temporary folders are only cleaned of files older than a day. Browser caches are only cached web files: passwords, history and cookies stay. The Recycle Bin is not ticked by default.
 
 *Not included:* the Task Manager's **App history** (its data comes from a Windows database that has no public API) and the **Startup impact** column (Windows measures it at boot).
 

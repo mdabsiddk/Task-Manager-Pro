@@ -14,6 +14,7 @@ namespace TaskManagerPro
     internal sealed class CleanTarget
     {
         public string Id, Name, Description;
+        public string Group;                 // the tab it belongs to
         public Func<List<string>> Folders;   // folders whose content is removed (the folders themselves stay)
         public Func<List<string>> Files;     // single files (for example a memory dump)
         public bool OldOnly;                 // only files not changed for a day: keeps what a running installer still needs
@@ -53,28 +54,30 @@ namespace TaskManagerPro
             string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             return new List<CleanTarget>
             {
-                new CleanTarget { Id = "temp", Name = "Temporary files (your account)", Description = "Left behind by programs and installers. Only files older than a day.",
+                new CleanTarget { Id = "temp", Group = "Temp files", Name = "Temporary files (your account)", Description = "Left behind by programs and installers. Only files older than a day.",
                     OldOnly = true, Folders = () => One(Path.GetTempPath()) },
-                new CleanTarget { Id = "wintemp", Name = "Windows temporary files", Description = "The system's temporary folder. Only files older than a day.",
+                new CleanTarget { Id = "wintemp", Group = "Temp files", Name = "Windows temporary files", Description = "The system's temporary folder. Only files older than a day.",
                     OldOnly = true, Folders = () => One(Path.Combine(win, "Temp")) },
-                new CleanTarget { Id = "update", Name = "Windows Update downloads", Description = "Update files already installed. Windows downloads again if it needs them.",
+                new CleanTarget { Id = "update", Group = "Windows Update", Name = "Windows Update downloads", Description = "Update files already installed. Windows downloads again if it needs them.",
                     Folders = () => One(Path.Combine(win, @"SoftwareDistribution\Download")) },
-                new CleanTarget { Id = "delivery", Name = "Delivery Optimization files", Description = "Windows Update files kept to share with other PCs.",
+                new CleanTarget { Id = "delivery", Group = "Windows Update", Name = "Delivery Optimization files", Description = "Windows Update files kept to share with other PCs.",
                     Folders = () => One(Path.Combine(win, @"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache")) },
-                new CleanTarget { Id = "wer", Name = "Windows error reports", Description = "Crash reports waiting to be sent or already sent.",
+                new CleanTarget { Id = "wer", Group = "System files", Name = "Windows error reports", Description = "Crash reports waiting to be sent or already sent.",
                     Folders = () => Many(Path.Combine(data, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(data, @"Microsoft\Windows\WER\ReportQueue"),
                                          Path.Combine(local, @"Microsoft\Windows\WER\ReportArchive"), Path.Combine(local, @"Microsoft\Windows\WER\ReportQueue")) },
-                new CleanTarget { Id = "dumps", Name = "System error memory dumps", Description = "Files written when Windows crashed. Only useful for diagnosing the crash.",
+                new CleanTarget { Id = "dumps", Group = "System files", Name = "System error memory dumps", Description = "Files written when Windows crashed. Only useful for diagnosing the crash.",
                     Files = () => One(Path.Combine(win, "MEMORY.DMP")), Folders = () => One(Path.Combine(win, "Minidump")) },
-                new CleanTarget { Id = "shader", Name = "DirectX shader cache", Description = "Graphics data rebuilt automatically by games and apps.",
+                new CleanTarget { Id = "logs", Group = "System files", Name = "Windows log files", Description = "Setup and servicing logs (CBS). Only files older than a day.",
+                    OldOnly = true, Folders = () => One(Path.Combine(win, @"Logs\CBS")) },
+                new CleanTarget { Id = "shader", Group = "Cache", Name = "DirectX shader cache", Description = "Graphics data rebuilt automatically by games and apps.",
                     Folders = () => One(Path.Combine(local, "D3DSCache")) },
-                new CleanTarget { Id = "chrome", Name = "Google Chrome cache", Description = "Cached web files only. Close Chrome for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "chrome", Group = "Cache", Name = "Google Chrome cache", Description = "Cached web files only. Close Chrome for a full clean. Passwords, history and cookies stay.",
                     Folders = () => ChromiumCaches(Path.Combine(local, @"Google\Chrome\User Data")) },
-                new CleanTarget { Id = "edge", Name = "Microsoft Edge cache", Description = "Cached web files only. Close Edge for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "edge", Group = "Cache", Name = "Microsoft Edge cache", Description = "Cached web files only. Close Edge for a full clean. Passwords, history and cookies stay.",
                     Folders = () => ChromiumCaches(Path.Combine(local, @"Microsoft\Edge\User Data")) },
-                new CleanTarget { Id = "firefox", Name = "Mozilla Firefox cache", Description = "Cached web files only. Close Firefox for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "firefox", Group = "Cache", Name = "Mozilla Firefox cache", Description = "Cached web files only. Close Firefox for a full clean. Passwords, history and cookies stay.",
                     Folders = () => FirefoxCaches(Path.Combine(local, @"Mozilla\Firefox\Profiles")) },
-                new CleanTarget { Id = "recycle", Name = "Recycle Bin", Description = "Files you deleted. They can't be restored afterwards.", RecycleBin = true, Selected = false }
+                new CleanTarget { Id = "recycle", Group = "Recycle Bin", Name = "Recycle Bin", Description = "Files you deleted. They can't be restored afterwards.", RecycleBin = true, Selected = false }
             };
         }
 
@@ -296,13 +299,21 @@ namespace TaskManagerPro
         }
     }
 
-    /// <summary>The "Cleaner" page: list what can be removed, choose, confirm, clean.</summary>
+    /// <summary>
+    /// The "Cleaner" page. A tab bar on top lists the kinds of cleaning (Temp files, Cache, Windows Update,
+    /// System files, Recycle Bin); the chosen tab shows its items below. Nothing is measured or removed until a tab
+    /// is opened, and nothing is removed without a confirmation. "Temp files" is open by default.
+    /// </summary>
     internal sealed class CleanerPage : Page
     {
+        private readonly TabStrip tabs;
         private readonly SimpleTable table;
         private readonly ToolbarButton btnClean, btnScan;
         private readonly List<CleanTarget> targets = Cleaner.Targets();
-        private bool busy, scanned;
+        private readonly List<string> groups = new List<string> { "Temp files", "Cache", "Windows Update", "System files", "Recycle Bin" };
+        private readonly HashSet<string> scanned = new HashSet<string>();
+        private readonly HashSet<string> scanning = new HashSet<string>();
+        private string group = "Temp files";
 
         public CleanerPage() : base("Cleaner")
         {
@@ -311,35 +322,58 @@ namespace TaskManagerPro
             table.Columns.Add(new TableColumn { Title = "Size", Width = 100, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "Files", Width = 90, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "What it is", Width = 0 });
+            tabs = new TabStrip { Font = Font };
+            foreach (string g in groups) tabs.Add(g);
             Controls.Add(table);
-            table.BringToFront();
+            Controls.Add(tabs);
+            tabs.BringToFront();
+            table.BringToFront(); // z-order: table (fills), tabs, header (on top)
 
-            btnClean = AddButton("", "Clean", "Remove the checked items. You are asked to confirm first.", delegate { Confirm(); });
-            btnScan = AddButton("", "Scan again", "Measure everything again.", delegate { Scan(); });
+            btnClean = AddButton("\uEA99", "Clean", "Remove the checked items of this tab. You are asked to confirm first.", delegate { Confirm(); });
+            btnScan = AddButton("\uE72C", "Scan again", "Measure this tab again.", delegate { Scan(group, true); });
+            AddButton("\uE713", "Windows Disk Cleanup", "Open the Disk Cleanup tool that comes with Windows.", delegate { OpenDiskCleanup(); });
+            tabs.SelectionChanged += delegate { group = groups[tabs.SelectedIndex]; ShowTab(); };
             table.RowChecked += (s, e) =>
             {
                 var t = e.Row.Tag as CleanTarget;
                 if (t != null) t.Selected = e.Row.Checked;
                 UpdateButtons();
             };
-            Fill();
+            ShowTab();
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            if (tabs != null) tabs.Font = Font;
         }
 
         public override void OnActivated()
         {
-            if (!scanned) Scan();
+            Scan(group, false); // only the open tab is measured
             table.Focus();
+        }
+
+        private List<CleanTarget> Current()
+        {
+            return targets.FindAll(t => t.Group == group);
+        }
+
+        private void ShowTab()
+        {
+            Fill();
+            Scan(group, false);
         }
 
         private void Fill()
         {
             var rows = new List<TableRow>();
-            foreach (CleanTarget t in targets)
+            foreach (CleanTarget t in Current())
             {
                 rows.Add(new TableRow
                 {
                     Key = t.Id, Tag = t, Checked = t.Selected,
-                    Cells = new[] { t.Name, t.Size < 0 ? "Measuring..." : Cleaner.FormatSize(t.Size), t.Size < 0 || t.RecycleBin && t.Count == 0 && t.Size == 0 ? "" : t.Count.ToString("N0", CultureInfo.InvariantCulture), t.Description },
+                    Cells = new[] { t.Name, t.Size < 0 ? "Measuring..." : Cleaner.FormatSize(t.Size), t.Size < 0 || (t.Size == 0 && t.Count == 0) ? "" : t.Count.ToString("N0", CultureInfo.InvariantCulture), t.Description },
                     SortValues = new double[] { 0, t.Size, t.Count, 0 }
                 });
             }
@@ -350,7 +384,7 @@ namespace TaskManagerPro
         private long SelectedSize()
         {
             long sum = 0;
-            foreach (CleanTarget t in targets)
+            foreach (CleanTarget t in Current())
             {
                 if (t.Selected && t.Size > 0) sum += t.Size;
             }
@@ -360,6 +394,7 @@ namespace TaskManagerPro
         private void UpdateButtons()
         {
             long size = SelectedSize();
+            bool busy = scanning.Contains(group);
             btnClean.Text = size > 0 ? "Clean " + Cleaner.FormatSize(size) : "Clean";
             btnClean.Enabled = !busy && size > 0;
             btnScan.Enabled = !busy;
@@ -367,30 +402,46 @@ namespace TaskManagerPro
             btnClean.Invalidate();
         }
 
-        private void Scan()
+        /// <summary>Measures the targets of one tab (once, unless asked again).</summary>
+        private void Scan(string tab, bool force)
         {
-            if (busy) return;
-            busy = true;
-            scanned = true;
-            foreach (CleanTarget t in targets) t.Size = -1;
-            Fill();
+            if (scanning.Contains(tab) || (!force && scanned.Contains(tab))) return;
+            scanning.Add(tab);
+            scanned.Add(tab);
+            var list = targets.FindAll(t => t.Group == tab);
+            foreach (CleanTarget t in list) t.Size = -1;
+            if (tab == group) Fill();
             ThreadPool.QueueUserWorkItem(delegate
             {
-                foreach (CleanTarget t in targets)
+                foreach (CleanTarget t in list)
                 {
                     try { Cleaner.Measure(t); }
                     catch (Exception ex) { Log.Error("Measure " + t.Id, ex); t.Size = 0; }
-                    try { BeginInvoke((Action)Fill); }
+                    try { BeginInvoke((Action)delegate { if (tab == group) Fill(); }); }
                     catch (InvalidOperationException) { return; }
                 }
-                try { BeginInvoke((Action)delegate { busy = false; UpdateButtons(); }); }
+                try { BeginInvoke((Action)delegate { scanning.Remove(tab); if (tab == group) UpdateButtons(); }); }
                 catch (InvalidOperationException) { }
             });
         }
 
+        private static void OpenDiskCleanup()
+        {
+            try
+            {
+                string drive = Environment.GetEnvironmentVariable("SystemDrive") ?? "C:";
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cleanmgr.exe", "/d " + drive.TrimEnd('\\', ':')) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Open Disk Cleanup", ex);
+                Toast.Show("Couldn't open Disk Cleanup", "Windows didn't start it. You can find it in the Start menu.", ToastKind.Warning, "cleaner", null);
+            }
+        }
+
         private void Confirm()
         {
-            var chosen = targets.FindAll(t => t.Selected && t.Size > 0);
+            var chosen = Current().FindAll(t => t.Selected && t.Size > 0);
             if (chosen.Count == 0) return;
             var text = new StringBuilder("These will be removed:\n\n");
             foreach (CleanTarget t in chosen) text.AppendLine("   " + t.Name + "   (" + Cleaner.FormatSize(t.Size) + ")");
@@ -402,7 +453,8 @@ namespace TaskManagerPro
 
         private void Run(List<CleanTarget> chosen)
         {
-            busy = true;
+            string tab = group;
+            scanning.Add(tab);
             UpdateButtons();
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -425,11 +477,11 @@ namespace TaskManagerPro
                 {
                     BeginInvoke((Action)delegate
                     {
-                        busy = false;
+                        scanning.Remove(tab);
                         Toast.Show(freed > 0 ? "Freed " + Cleaner.FormatSize(freed) : "Nothing was removed",
                             skipped > 0 ? skipped + " file" + (skipped == 1 ? " is" : "s are") + " in use and was left alone." : "Everything you chose has been removed.",
                             freed > 0 ? ToastKind.Success : ToastKind.Info, "cleaner", null);
-                        Scan();
+                        Scan(tab, true);
                     });
                 }
                 catch (InvalidOperationException) { }
