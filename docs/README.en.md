@@ -69,8 +69,9 @@ A navigation pane on the left (collapse it with the menu button) opens the pages
 | **Details** | Every process on one line: name, PID, status, user name, CPU, memory, description; **End task**, **Set priority**, open file location | Process token (`LookupAccountSid`), `SetPriorityClass` |
 | **Services** | Name, PID, description, status, group; **Start**, **Stop**, **Restart**, **Go to details**, **Open Services** | Service Control Manager (`EnumServicesStatusEx`, `StartService`, `ControlService`) |
 | **Cleaner** | A tab bar on top: **Temp files** (open by default), **Cache**, **Windows Update**, **System files**, **Recycle Bin**. The chosen tab lists its items with sizes; you tick, press the red **Clean** button at the bottom (it shows how much will be freed) and confirm. A **Windows Disk Cleanup** button opens Windows' own tool | The shell's `SHQueryRecycleBin` / `SHEmptyRecycleBin` for the Recycle Bin; the cleaners Windows itself runs for Disk Cleanup (Delivery Optimization, thumbnails, update cleanup, ...) through the same COM interface (`IEmptyVolumeCache`), in a helper process; for the rest, only the folders Windows clears too, with ordinary file deletion |
+| **Settings** | The app's settings as a page (limits, theme, update speed, always on top, updates, data folder), and **Make Windows lighter**: power plan, transparency effects, animation effects, hibernation file | `powercfg`, `SystemParametersInfo` (`SPI_SETCLIENTAREAANIMATION`), the `Personalize` key Windows Settings writes |
 
-**The Cleaner is careful.** Opening it removes nothing, and only the open tab is measured. Nothing is removed before it is listed with its size and you confirm. Files that are in use are left alone. Folders behind links or junctions are never entered. Temporary folders are only cleaned of files not used for 7 days, the rule Windows' own temporary-files cleaner has. Items from Windows' own cleaners are not ticked by default, and your Downloads folder is never offered. Browser caches are only cached web files: passwords, history and cookies stay. The Recycle Bin is not ticked by default.
+**Temp files and caches are listed by how long ago they were used** (7+ days, 2-7 days, last 2 days) with a *Risk* column, so you choose: *Safe* (unused for a week) is ticked, *Low/Medium* and *High* (used in the last 2 days, probably by a running program) are not, and the confirmation warns you when you include them. **The Cleaner is careful.** Opening it removes nothing, and only the open tab is measured. Nothing is removed before it is listed with its size and you confirm. Files that are in use are left alone. Folders behind links or junctions are never entered. Temporary folders are only cleaned of files not used for 7 days, the rule Windows' own temporary-files cleaner has. Items from Windows' own cleaners are not ticked by default, and your Downloads folder is never offered. Browser caches are only cached web files: passwords, history and cookies stay. The Recycle Bin is not ticked by default.
 
 *Not included:* the Task Manager's **App history** (its data comes from a Windows database that has no public API) and the **Startup impact** column (Windows measures it at boot).
 
@@ -378,7 +379,8 @@ Task Manager Pro/
 │           ├── NavRail.cs, Page.cs, SimpleTable.cs   pane, page base class, shared table
 │           ├── PerformancePage.cs, SystemMetrics.cs  graphs and the Windows APIs behind them
 │           ├── StartupPage.cs, ServicesPage.cs, UsersPage.cs, DetailsPage.cs, ProcessUsers.cs
-│           └── CleanerPage.cs                        what can be removed, and how safely
+│           ├── CleanerPage.cs                        what can be removed, and how safely
+│           └── SettingsPage.cs, WindowsTuning.cs     settings page and the Windows switches
 │       ├── SystemMonitors.cs    network (ETW), disk active time, window detection
 │       └── ProcessActions.cs    End task, Properties, Open file location, Run new task
 ├── docs/

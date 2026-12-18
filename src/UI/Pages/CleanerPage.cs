@@ -26,6 +26,12 @@ namespace TaskManagerPro
         public bool Selected = true;
         public long Size = -1;               // -1 = not measured yet
         public int Count;
+        public string Risk;                  // what the Risk column says; null = Safe
+        public string LastUsed;              // age groups: the "Last used" column
+        public bool Aged;                    // split into age groups (see Children): temp files and caches
+        public List<CleanTarget> Children;   // the age groups of an Aged target; these are the rows the user ticks
+        public CleanTarget Parent;           // an age group points to the Aged target whose folders it reads
+        public int Bucket;                   // age group: 0 = not used for 7+ days, 1 = 2-7 days, 2 = last 2 days
     }
 
     /// <summary>
@@ -90,12 +96,12 @@ namespace TaskManagerPro
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-            return new List<CleanTarget>
+            var list = new List<CleanTarget>
             {
-                new CleanTarget { Id = "temp", Glyph = "\uE7C3", Color = Color.FromArgb(0, 120, 212), Group = "Temp files", Name = "Temporary files (your account)", Description = "Left behind by programs and installers. Only files not used for 7 days.",
-                    OldOnly = true, Folders = () => One(Path.GetTempPath()) },
-                new CleanTarget { Id = "wintemp", Glyph = "\uE7F4", Color = Color.FromArgb(0, 99, 177), Group = "Temp files", Name = "Windows temporary files", Description = "The system's temporary folder. Only files not used for 7 days.",
-                    OldOnly = true, Folders = () => One(Path.Combine(win, "Temp")) },
+                new CleanTarget { Id = "temp", Aged = true, Glyph = "\uE7C3", Color = Color.FromArgb(0, 120, 212), Group = "Temp files", Name = "Temporary files (your account)", Description = "Left behind by programs and installers.",
+                    Folders = () => One(Path.GetTempPath()) },
+                new CleanTarget { Id = "wintemp", Aged = true, Glyph = "\uE7F4", Color = Color.FromArgb(0, 99, 177), Group = "Temp files", Name = "Windows temporary files", Description = "The system's temporary folder.",
+                    Folders = () => One(Path.Combine(win, "Temp")) },
                 new CleanTarget { Id = "update", Glyph = "\uE895", Color = Color.FromArgb(16, 124, 16), Group = "Windows Update", Name = "Windows Update downloads", Description = "Update files already installed. Windows downloads again if it needs them.",
                     Folders = () => One(Path.Combine(win, @"SoftwareDistribution\Download")) },
                 new CleanTarget { Id = "wer", Glyph = "\uE7BA", Color = Color.FromArgb(202, 80, 16), Group = "System files", Name = "Windows error reports", Description = "Crash reports waiting to be sent or already sent.",
@@ -105,16 +111,52 @@ namespace TaskManagerPro
                     Files = () => One(Path.Combine(win, "MEMORY.DMP")), Folders = () => One(Path.Combine(win, "Minidump")) },
                 new CleanTarget { Id = "logs", Glyph = "\uE8E4", Color = Color.FromArgb(105, 121, 126), Group = "System files", Name = "Windows log files", Description = "Setup and servicing logs (CBS). Only files not used for 7 days.",
                     OldOnly = true, Folders = () => One(Path.Combine(win, @"Logs\CBS")) },
-                new CleanTarget { Id = "shader", Glyph = "\uE7FC", Color = Color.FromArgb(136, 23, 152), Group = "Cache", Name = "DirectX shader cache", Description = "Graphics data rebuilt automatically by games and apps.",
+                new CleanTarget { Id = "shader", Aged = true, Glyph = "\uE7FC", Color = Color.FromArgb(136, 23, 152), Group = "Cache", Name = "DirectX shader cache", Description = "Graphics data rebuilt automatically by games and apps.",
                     Folders = () => One(Path.Combine(local, "D3DSCache")) },
-                new CleanTarget { Id = "chrome", Glyph = "\uE774", Color = Color.FromArgb(0, 120, 212), Program = "chrome.exe", Group = "Cache", Name = "Google Chrome cache", Description = "Cached web files only. Close Chrome for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "chrome", Aged = true, Glyph = "\uE774", Color = Color.FromArgb(0, 120, 212), Program = "chrome.exe", Group = "Cache", Name = "Google Chrome cache", Description = "Cached web files only. Close Chrome for a full clean. Passwords, history and cookies stay.",
                     Folders = () => ChromiumCaches(Path.Combine(local, @"Google\Chrome\User Data")) },
-                new CleanTarget { Id = "edge", Glyph = "\uE774", Color = Color.FromArgb(0, 120, 212), Program = "msedge.exe", Group = "Cache", Name = "Microsoft Edge cache", Description = "Cached web files only. Close Edge for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "edge", Aged = true, Glyph = "\uE774", Color = Color.FromArgb(0, 120, 212), Program = "msedge.exe", Group = "Cache", Name = "Microsoft Edge cache", Description = "Cached web files only. Close Edge for a full clean. Passwords, history and cookies stay.",
                     Folders = () => ChromiumCaches(Path.Combine(local, @"Microsoft\Edge\User Data")) },
-                new CleanTarget { Id = "firefox", Glyph = "\uE774", Color = Color.FromArgb(230, 96, 0), Program = "firefox.exe", Group = "Cache", Name = "Mozilla Firefox cache", Description = "Cached web files only. Close Firefox for a full clean. Passwords, history and cookies stay.",
+                new CleanTarget { Id = "firefox", Aged = true, Glyph = "\uE774", Color = Color.FromArgb(230, 96, 0), Program = "firefox.exe", Group = "Cache", Name = "Mozilla Firefox cache", Description = "Cached web files only. Close Firefox for a full clean. Passwords, history and cookies stay.",
                     Folders = () => FirefoxCaches(Path.Combine(local, @"Mozilla\Firefox\Profiles")) },
-                new CleanTarget { Id = "recycle", Glyph = "\uE74D", Color = Color.FromArgb(0, 153, 188), Group = "Recycle Bin", Name = "Recycle Bin", Description = "Files you deleted. They can't be restored afterwards.", RecycleBin = true, Selected = false }
+                new CleanTarget { Id = "recycle", Glyph = "\uE74D", Color = Color.FromArgb(0, 153, 188), Group = "Recycle Bin", Name = "Recycle Bin", Description = "Files you deleted. They can't be restored afterwards.", RecycleBin = true, Selected = false, Risk = "Permanent" }
             };
+            foreach (CleanTarget t in list) { if (t.Aged) MakeAgeGroups(t); }
+            return list;
+        }
+
+        // How the age groups are told apart: the last time a file was written or opened (what Windows' own Temporary Files cleaner looks at).
+        private static readonly TimeSpan Week = TimeSpan.FromDays(7), TwoDays = TimeSpan.FromDays(2);
+
+        private static int BucketOf(DateTime stampUtc)
+        {
+            TimeSpan age = DateTime.UtcNow - stampUtc;
+            return age >= Week ? 0 : age >= TwoDays ? 1 : 2;
+        }
+
+        private static void MakeAgeGroups(CleanTarget t)
+        {
+            bool cache = t.Group == "Cache";
+            string[] label = { "7+ days ago", "2-7 days ago", "Last 2 days" };
+            string[] risk = { "Safe", cache ? "Low" : "Medium", "High" };
+            string[] text = cache
+                ? new[] { "Cached copies nobody has needed for a week. Safe to remove.",
+                          "Used within the last week. Removing them only makes the app load them again (a slower first start).",
+                          "Used in the last 2 days, so probably open right now. Close the app first, or it may reload slowly or complain." }
+                : new[] { "Leftovers nothing has touched for a week. Safe to remove.",
+                          "Used within the last week. A program or installer you use now and then may still want them.",
+                          "Used in the last 2 days, probably by something running now. Removing them can make a program or installer fail or crash." };
+            t.Children = new List<CleanTarget>();
+            for (int i = 0; i < 3; i++)
+            {
+                t.Children.Add(new CleanTarget
+                {
+                    Id = t.Id + ":" + i, Parent = t, Bucket = i, Group = t.Group, Name = t.Name, LastUsed = label[i], Description = text[i], Risk = risk[i],
+                    Glyph = i == 0 ? t.Glyph : "\uE7BA", Program = i == 0 ? t.Program : null,
+                    Color = i == 0 ? t.Color : i == 1 ? Color.FromArgb(196, 120, 0) : Color.FromArgb(205, 43, 49),
+                    Selected = i == 0
+                });
+            }
         }
 
         private static List<string> One(string path)
@@ -174,6 +216,35 @@ namespace TaskManagerPro
                 if (QueryRecycleBin(out size, out items)) count = (int)items;
                 else Log.Write("SHQueryRecycleBin failed");
             }
+            else if (t.Aged)
+            {
+                // one walk fills all three age groups
+                var sizes = new long[3];
+                var counts = new int[3];
+                foreach (string file in FilesOf(t, false))
+                {
+                    try
+                    {
+                        var fi = new FileInfo(file);
+                        DateTime stamp = fi.LastWriteTimeUtc;
+                        if (fi.LastAccessTimeUtc > stamp) stamp = fi.LastAccessTimeUtc;
+                        int b = BucketOf(stamp);
+                        sizes[b] += fi.Length;
+                        counts[b]++;
+                    }
+                    catch
+                    {
+                        // vanished or unreadable
+                    }
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    t.Children[i].Size = sizes[i];
+                    t.Children[i].Count = counts[i];
+                    size += sizes[i];
+                    count += counts[i];
+                }
+            }
             else
             {
                 foreach (string file in FilesOf(t, true))
@@ -197,19 +268,32 @@ namespace TaskManagerPro
         private static IEnumerable<string> FilesOf(CleanTarget t, bool applyAge)
         {
             DateTime limit = DateTime.UtcNow - MinAge;
-            if (t.Files != null)
+            CleanTarget src = t.Parent ?? t; // an age group reads the folders of its target
+            if (src.Files != null)
             {
-                foreach (string f in t.Files())
+                foreach (string f in src.Files())
                 {
                     if (File.Exists(f)) yield return f;
                 }
             }
-            if (t.Folders == null) yield break;
-            foreach (string root in t.Folders())
+            if (src.Folders == null) yield break;
+            foreach (string root in src.Folders())
             {
                 foreach (string file in WalkFiles(root))
                 {
-                    if (t.OldOnly && applyAge)
+                    if (t.Parent != null)
+                    {
+                        DateTime used;
+                        try
+                        {
+                            used = File.GetLastWriteTimeUtc(file);
+                            DateTime opened = File.GetLastAccessTimeUtc(file);
+                            if (opened > used) used = opened;
+                        }
+                        catch { continue; }
+                        if (BucketOf(used) != t.Bucket) continue;
+                    }
+                    else if (t.OldOnly && applyAge)
                     {
                         DateTime stamp;
                         try
@@ -299,9 +383,10 @@ namespace TaskManagerPro
                     skipped++; // in use or protected
                 }
             }
-            if (t.Folders != null)
+            CleanTarget owner = t.Parent ?? t;
+            if (owner.Folders != null)
             {
-                foreach (string root in t.Folders()) RemoveEmptyFolders(root, true);
+                foreach (string root in owner.Folders()) RemoveEmptyFolders(root, true);
             }
             return freed;
         }
@@ -461,7 +546,9 @@ namespace TaskManagerPro
         public CleanerPage() : base("Cleaner")
         {
             table = new SimpleTable { Dock = DockStyle.Fill, ShowCheckBoxes = true, EmptyText = "" };
-            table.Columns.Add(new TableColumn { Title = "Remove", Width = 300 });
+            table.Columns.Add(new TableColumn { Title = "Remove", Width = 290 });
+            table.Columns.Add(new TableColumn { Title = "Last used", Width = 100 });
+            table.Columns.Add(new TableColumn { Title = "Risk", Width = 80 });
             table.Columns.Add(new TableColumn { Title = "Size", Width = 100, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "Files", Width = 90, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "What it is", Width = 0 });
@@ -529,7 +616,15 @@ namespace TaskManagerPro
 
         private List<CleanTarget> Current()
         {
-            return targets.FindAll(t => t.Group == group);
+            // The rows of the open tab: an Aged target shows its age groups instead of itself.
+            var rows = new List<CleanTarget>();
+            foreach (CleanTarget t in targets)
+            {
+                if (t.Group != group) continue;
+                if (t.Aged) rows.AddRange(t.Children);
+                else rows.Add(t);
+            }
+            return rows;
         }
 
         private void ShowTab()
@@ -546,8 +641,8 @@ namespace TaskManagerPro
                 rows.Add(new TableRow
                 {
                     Key = t.Id, Tag = t, Checked = t.Selected, Icon = RowIcon(t),
-                    Cells = new[] { t.Name, t.Size < 0 ? "Measuring..." : Cleaner.FormatSize(t.Size), t.Size < 0 || t.Count <= 0 ? "" : t.Count.ToString("N0", CultureInfo.InvariantCulture), t.Description },
-                    SortValues = new double[] { 0, t.Size, t.Count, 0 }
+                    Cells = new[] { t.Name, t.LastUsed ?? "", t.Risk ?? "Safe", t.Size < 0 ? "Measuring..." : Cleaner.FormatSize(t.Size), t.Size < 0 || t.Count <= 0 ? "" : t.Count.ToString("N0", CultureInfo.InvariantCulture), t.Description },
+                    SortValues = new double[] { 0, t.Bucket, 0, t.Size, t.Count, 0 }
                 });
             }
             table.SetRows(rows);
@@ -610,7 +705,11 @@ namespace TaskManagerPro
             scanning.Add(tab);
             scanned.Add(tab);
             var list = targets.FindAll(t => t.Group == tab && t.WindowsKey == null); // Windows' own items come from the helper
-            foreach (CleanTarget t in list) t.Size = -1;
+            foreach (CleanTarget t in list)
+            {
+                t.Size = -1;
+                if (t.Aged) foreach (CleanTarget c in t.Children) c.Size = -1;
+            }
             if (tab == group) Fill();
             ScanWindows();
             ThreadPool.QueueUserWorkItem(delegate
@@ -674,9 +773,13 @@ namespace TaskManagerPro
             var chosen = Current().FindAll(t => t.Selected && t.Size > 0);
             if (chosen.Count == 0) return;
             var text = new StringBuilder("These will be removed:\n\n");
-            foreach (CleanTarget t in chosen) text.AppendLine("   " + t.Name + "   (" + Cleaner.FormatSize(t.Size) + ")");
+            foreach (CleanTarget t in chosen) text.AppendLine("   " + t.Name + (t.LastUsed != null ? ", used " + t.LastUsed.ToLowerInvariant() : "") + "   (" + Cleaner.FormatSize(t.Size) + ")");
             text.AppendLine().AppendLine("Total: " + Cleaner.FormatSize(SelectedSize()) + ". Files that are in use are left alone.");
             if (chosen.Exists(t => t.RecycleBin)) text.AppendLine("Emptying the Recycle Bin can't be undone.");
+            if (chosen.Exists(t => t.Parent != null && t.Bucket == 2))
+                text.AppendLine().AppendLine("Warning: this includes files used in the last 2 days. Programs that are running may fail, crash or reload slowly. Close them first if you can.");
+            else if (chosen.Exists(t => t.Parent != null && t.Bucket == 1))
+                text.AppendLine().AppendLine("Note: this includes files used in the last week. Programs may need to rebuild them.");
             if (MessageBox.Show(FindForm(), text.ToString(), "Clean up", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             Run(chosen);
         }

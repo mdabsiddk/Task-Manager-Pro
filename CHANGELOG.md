@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.5 (2026-12-18)
+
+- **Cleaner: Temp files and Cache are listed by how long ago they were used.** Each item (user temp, Windows temp, shader cache, Chrome, Edge, Firefox) shows three lines: not used for 7+ days (*Safe*, ticked), used 2-7 days ago and used in the last 2 days (*Medium/Low* and *High*, not ticked), with a *Last used* and a *Risk* column and a plain explanation of what could happen (a running program or installer may fail, or a cache reloads slowly). The confirmation warns when you include the risky groups.
+- **New Settings page** in the navigation pane: everything from the three-dot menu (keep limits, pause, theme, update speed, always on top, grouping, weekly updates, ask before updating, check now, data folder, About) as a page.
+- **Make Windows lighter** (on the Settings page), each done the way Windows' own Settings does it and turned back with one click: power plan, transparency effects, animation effects, and the hibernation file (shows its size; turning it off asks Windows for administrator rights).
+
+
 ## 2.7.4 (2026-12-18)
 
 - 

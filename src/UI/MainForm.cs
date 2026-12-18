@@ -812,11 +812,71 @@ namespace TaskManagerPro
             var services = new ServicesPage();
             AddPage("\uE9F5", "Services", services);
             AddPage("\uEA99", "Cleaner", new CleanerPage());
+            AddPage("\uE713", "Settings", BuildSettingsPage());
             services.GoToDetails += (s, e) =>
             {
                 rail.SelectedIndex = pages.IndexOf(details);
                 details.SelectPid(e.Pid);
             };
+        }
+
+        /// <summary>The Settings page: what the three-dot menu has, as a page, plus the switches that make Windows lighter.</summary>
+        private SettingsPage BuildSettingsPage()
+        {
+            var page = new SettingsPage();
+            string[] themes = { "System", "Light", "Dark" };
+            int[] speeds = { 1000, 2000, 4000 };
+
+            page.Section("Limits");
+            page.Toggle("Keep limits after closing and restart", "While limits are set, a small engine (a few MB, no CPU) runs in the tray and starts with Windows, so the exact CPU and memory limits also apply to apps you open later. Nothing runs when no limits are set.",
+                delegate { return settings.KeepLimits; }, delegate(bool on) { if (on != settings.KeepLimits) ToggleKeepLimits(); });
+            page.Toggle("Pause all limits", "Lifts every limit for now. They apply again when you turn this off.",
+                delegate { return snapshot != null && snapshot.Paused; }, delegate(bool on) { if (on != (snapshot != null && snapshot.Paused)) TogglePause(); });
+            page.Command("Remove all limits", "Takes every limit off every app, after asking you to confirm.", "\uE74D", "Remove all...", RemoveAllLimits);
+
+            page.Section("Window");
+            page.Choice("Theme", "Follow Windows, or always light or dark.", new[] { "Use system setting", "Light", "Dark" },
+                delegate { return Math.Max(0, Array.IndexOf(themes, settings.Theme)); },
+                delegate(int i) { settings.Theme = themes[i]; settings.Save(); Theme.Mode = themes[i]; });
+            page.Choice("Update speed", "How often the numbers are read. Low uses the least power.", new[] { "High (1 s)", "Normal (2 s)", "Low (4 s)" },
+                delegate { int i = Array.IndexOf(speeds, settings.RefreshMs); return i < 0 ? 1 : i; },
+                delegate(int i) { settings.RefreshMs = speeds[i]; settings.Save(); RequestRefresh(); });
+            page.Toggle("Always on top", "Keeps this window above other windows.",
+                delegate { return settings.AlwaysOnTop; }, delegate(bool on) { settings.AlwaysOnTop = on; settings.Save(); TopMost = on; });
+            page.Toggle("Group the process list by type", "Apps, Background processes and Windows processes under their own headings, as in Task Manager.",
+                delegate { return settings.GroupByType; }, delegate(bool on) { settings.GroupByType = on; settings.Save(); RebuildRows(); });
+
+            page.Section("Updates and data");
+            page.Toggle("Check for updates every week", "Once a week, when the internet is available, the app checks GitHub and installs a new version if there is one.",
+                delegate { return settings.AutoCheckUpdates; }, delegate(bool on) { if (on != settings.AutoCheckUpdates) ToggleWeeklyUpdates(); });
+            page.Toggle("Ask before updating", "Off: a new version is installed automatically. On: you are asked first.",
+                delegate { return settings.AskBeforeUpdating; }, delegate(bool on) { settings.AskBeforeUpdating = on; settings.Save(); });
+            page.Command("Check for updates now", "Looks for a newer version right away.", "\uE72C", "Check now", delegate { ThreadPool.QueueUserWorkItem(delegate { CheckForUpdates(true); }); });
+            page.Command("Open data folder", "Where settings, limits and the error log are kept.", "\uE838", "Open", OpenDataFolder);
+            page.Command("About Task Manager Pro", "Version, licence and project page.", "\uE946", "About", ShowAbout);
+
+            page.Section("Make Windows lighter");
+            page.DynamicChoice("Power plan", "Balanced saves power. High performance keeps the processor ready, which can feel faster on a plugged-in PC but uses more power. Same as Windows' Power options.",
+                delegate { string a; return WindowsTuning.PowerPlans(out a); },
+                delegate { string a; WindowsTuning.PowerPlans(out a); return a; },
+                delegate(string guid) { WindowsTuning.SetPowerPlan(guid); });
+            page.Toggle("Transparency effects", "The see-through look of the taskbar, Start and windows. Turning it off saves a little graphics work, mostly on weak graphics. Same as Settings > Personalization > Colors.",
+                delegate { return WindowsTuning.Transparency; }, delegate(bool on) { WindowsTuning.Transparency = on; });
+            page.Toggle("Animation effects", "The movement when windows open, close and menus slide. Turning it off makes Windows feel snappier on a slow PC. Same as Settings > Accessibility > Visual effects.",
+                delegate { return WindowsTuning.Animations; }, delegate(bool on) { WindowsTuning.Animations = on; });
+            long hib = WindowsTuning.HibernationFileBytes();
+            page.Command("Hibernation file", hib > 0
+                    ? "Windows keeps a file of " + Cleaner.FormatSize(hib) + " (hiberfil.sys) so it can hibernate and start fast. If you never hibernate, turning hibernation off frees that space. This also turns off Fast Startup. Windows asks for administrator rights."
+                    : "Hibernation is already off, so no space is used for it. To turn it on again, run: powercfg /hibernate on",
+                "\uE708", "Turn off...", delegate
+                {
+                    if (WindowsTuning.HibernationFileBytes() == 0) return;
+                    if (MessageBox.Show(this, "Turn hibernation off and free " + Cleaner.FormatSize(WindowsTuning.HibernationFileBytes()) + "?\n\nHibernate and Fast Startup stop working. You can turn it on again any time with:  powercfg /hibernate on",
+                        "Hibernation", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    if (!WindowsTuning.TurnOffHibernation())
+                        MessageBox.Show(this, "Hibernation was not turned off. Windows needs administrator rights for this.", "Hibernation", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                });
+            return page;
         }
 
         private void SetTop(string key, string text)
