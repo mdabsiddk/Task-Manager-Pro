@@ -153,7 +153,7 @@ First check whether it is on: search **Smart App Control** in the Start menu, or
 5. Select **Off** (the choices are *On*, *Evaluation*, *Off*) and confirm the **User Account Control** prompt with **Yes**.
 6. Run the installer again. No restart is needed.
 
-Know before you do it: once Smart App Control is turned off it usually **cannot be turned back on** without resetting or reinstalling Windows (Microsoft may change this; the same page shows whether turning it on again is offered). Microsoft Defender Antivirus and SmartScreen stay on. If you would rather keep it on, wait for a code-signed release (a free signing application is pending, see *Code signing policy*).
+Know before you do it: with Smart App Control off, its extra protection is gone. Microsoft Defender Antivirus and SmartScreen stay on. If you would rather keep it on, wait for a code-signed release (a free signing application is pending, see *Code signing policy*).
 
 ### Signing a release (maintainers)
 Get a code-signing certificate from a trusted provider (Microsoft's [options](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control); a self-signed certificate does not count). With it in the Windows certificate store:
