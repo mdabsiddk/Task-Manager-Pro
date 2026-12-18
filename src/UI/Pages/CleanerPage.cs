@@ -553,8 +553,9 @@ namespace TaskManagerPro
             table.Columns.Add(new TableColumn { Title = "Files", Width = 90, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "What it is", Width = 0 });
             // The action bar under the list: what is chosen, and the Clean button.
-            footer = new Panel { Dock = DockStyle.Bottom, Height = S(72) };
-            summary = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft };
+            footer = new Panel { Dock = DockStyle.Bottom, Height = S(84) };
+            footer.Paint += PaintFooter;
+            summary = new Label { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.Transparent };
             // Red on purpose: pressing it removes files, and it must be unmistakable where to do that.
             cleanNow = new PrimaryButton("\uEA99", "Clean now") { Font = Font, FillColor = Color.FromArgb(205, 43, 49) };
             cleanNow.Click += delegate { Confirm(); };
@@ -563,12 +564,13 @@ namespace TaskManagerPro
             footer.Resize += delegate { LayoutFooter(); };
             tabs = new TabStrip { Font = Font };
             for (int i = 0; i < groups.Count; i++) tabs.Add(groupGlyphs[i], groups[i]);
-            Controls.Add(table);
+            var tableHost = new TableCard(table);
+            Controls.Add(tableHost);
             Controls.Add(footer);
             Controls.Add(tabs);
             tabs.BringToFront();
             footer.BringToFront();
-            table.BringToFront(); // z-order: table (fills), footer, tabs, header (on top)
+            tableHost.BringToFront(); // z-order: table (fills), footer, tabs, header (on top)
 
             btnClean = AddButton("\uEA99", "Clean", "Remove the checked items of this tab. You are asked to confirm first.", delegate { Confirm(); });
             btnScan = AddButton("\uE72C", "Scan again", "Measure this tab again.", delegate { windowsScanned = false; Scan(group, true); });
@@ -592,9 +594,17 @@ namespace TaskManagerPro
 
         private void LayoutFooter()
         {
-            int w = cleanNow.PreferredWidth + S(16), h = S(40);
-            cleanNow.Bounds = new Rectangle(footer.Width - w - S(24), (footer.Height - h) / 2, w, h);
-            summary.Bounds = new Rectangle(S(24), 0, Math.Max(0, cleanNow.Left - S(40)), footer.Height);
+            int w = cleanNow.PreferredWidth + S(24), h = S(48);
+            cleanNow.Bounds = new Rectangle(footer.Width - w - S(28), (footer.Height - h) / 2 - S(2), w, h);
+            summary.Bounds = new Rectangle(S(32), S(8), Math.Max(0, cleanNow.Left - S(48)), footer.Height - S(18));
+        }
+
+        /// <summary>The action bar is a card with a soft shadow, so the Clean button reads as the page's main control.</summary>
+        private void PaintFooter(object sender, PaintEventArgs e)
+        {
+            Palette p = Theme.Current;
+            e.Graphics.Clear(p.Window);
+            Visuals.DrawCard(e.Graphics, new Rectangle(S(16), S(6), footer.Width - S(32) - 1, footer.Height - S(18)), S(10), Dpi, p);
         }
 
         public override void ApplyTheme()
@@ -603,7 +613,6 @@ namespace TaskManagerPro
             if (footer == null) return;
             Palette p = Theme.Current;
             footer.BackColor = p.Window;
-            summary.BackColor = p.Window;
             summary.ForeColor = p.SubText;
             footer.Invalidate(true);
         }

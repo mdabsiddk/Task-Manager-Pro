@@ -32,8 +32,9 @@ namespace TaskManagerPro
             table.Columns.Add(new TableColumn { Title = "Memory", Width = 120, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "Description", Width = 0 });
             table.SortBy(1, true);
-            Controls.Add(table);
-            table.BringToFront();
+            var tableHost = new TableCard(table);
+            Controls.Add(tableHost);
+            tableHost.BringToFront(); // the Fill control must be first in z-order, the docked header behind it
 
             btnEnd = AddButton("", "End task", "End the selected process.", delegate { EndSelected(); });
             btnEnd.Enabled = false;

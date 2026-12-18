@@ -101,8 +101,9 @@ namespace TaskManagerPro
             table.Columns.Add(new TableColumn { Title = "Memory", Width = 120, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "Disk", Width = 110, RightAlign = true, Numeric = true });
             table.Columns.Add(new TableColumn { Title = "Network", Width = 110, RightAlign = true, Numeric = true });
-            Controls.Add(table);
-            table.BringToFront();
+            var tableHost = new TableCard(table);
+            Controls.Add(tableHost);
+            tableHost.BringToFront(); // the Fill control must be first in z-order, the docked header behind it
 
             btnDisconnect = AddButton("", "Disconnect", "Disconnect the selected user. Their apps keep running.", delegate { Act(false); });
             btnSignOut = AddButton("", "Sign out", "Sign the selected user out. Their open apps are closed.", delegate { Act(true); });

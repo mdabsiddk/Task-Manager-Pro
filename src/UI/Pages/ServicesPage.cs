@@ -280,8 +280,9 @@ namespace TaskManagerPro
             table.Columns.Add(new TableColumn { Title = "Description", Width = 0 });
             table.Columns.Add(new TableColumn { Title = "Status", Width = 110 });
             table.Columns.Add(new TableColumn { Title = "Group", Width = 210 });
-            Controls.Add(table);
-            table.BringToFront();
+            var tableHost = new TableCard(table);
+            Controls.Add(tableHost);
+            tableHost.BringToFront(); // the Fill control must be first in z-order, the docked header behind it
 
             btnStart = AddButton("", "Start", "Start the selected service.", delegate { Act("start"); });
             btnStop = AddButton("", "Stop", "Stop the selected service.", delegate { Act("stop"); });

@@ -82,7 +82,9 @@ namespace TaskManagerPro
 
             if (Enabled && (hover || pressed))
             {
-                using (var path = Round(new Rectangle(0, 0, Width - 1, Height - 1), (int)(4 * s)))
+                var pill = new Rectangle(1, 0, Width - 3, Height - (int)(4 * s));
+                if (!pressed) Visuals.Shadow(g, pill, (int)(5 * s), s, p.IsDark, 1);
+                using (var path = Round(pill, (int)(5 * s)))
                 using (var b = new SolidBrush(pressed ? p.Selected : p.Hover))
                 {
                     g.SmoothingMode = SmoothingMode.AntiAlias;

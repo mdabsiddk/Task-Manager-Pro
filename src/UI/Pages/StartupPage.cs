@@ -222,8 +222,9 @@ namespace TaskManagerPro
             table.Columns.Add(new TableColumn { Title = "Publisher", Width = 230 });
             table.Columns.Add(new TableColumn { Title = "Status", Width = 110 });
             table.Columns.Add(new TableColumn { Title = "Location", Width = 220 });
-            Controls.Add(table);
-            table.BringToFront(); // the Fill control must be first in z-order, the docked header behind it
+            var tableHost = new TableCard(table);
+            Controls.Add(tableHost);
+            tableHost.BringToFront(); // the Fill control must be first in z-order, the docked header behind it
 
             toggle = AddButton("\uE7E8", "Disable", "Stop this app from starting when you sign in. Nothing is deleted.", delegate { Toggle(); });
             toggle.Enabled = false;

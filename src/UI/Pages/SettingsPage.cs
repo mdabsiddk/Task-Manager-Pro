@@ -14,6 +14,24 @@ namespace TaskManagerPro
     {
         private sealed class Row : Panel
         {
+            public float Factor = 1f;
+            public Rectangle CardRect
+            {
+                get { int sx = (int)Math.Round(2 * Factor), top = (int)Math.Round(2 * Factor), bottom = (int)Math.Round(8 * Factor); return new Rectangle(sx, top, Width - 2 * sx - 1, Height - top - bottom); }
+            }
+
+            public Row()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Palette p = Theme.Current;
+                e.Graphics.Clear(p.Window);
+                if (!Section) Visuals.DrawCard(e.Graphics, CardRect, (int)Math.Round(8 * Factor), Factor, p);
+            }
+
             public readonly Label Title = new Label { AutoSize = false, Font = new Font("Segoe UI Semibold", 10f) };
             public readonly Label Info = new Label { AutoSize = false };
             public Control Input;
@@ -37,50 +55,47 @@ namespace TaskManagerPro
 
         public void Section(string title)
         {
-            var row = new Row { Section = true };
+            var row = new Row { Section = true, Factor = Dpi };
             row.Title.Text = title;
             row.Title.Font = new Font("Segoe UI Semibold", 12f);
+            row.Title.BackColor = Color.Transparent;
             row.Controls.Add(row.Title);
             AddToBody(row);
         }
 
         public void Toggle(string title, string info, Func<bool> get, Action<bool> set)
         {
-            var box = new CheckBox { Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.Hand };
-            Row row = NewRow(title, info, box);
-            row.Reload = delegate
-            {
-                bool on = get();
-                box.Checked = on;
-                box.Text = on ? "On" : "Off";
-                box.ForeColor = on ? OnText() : Theme.Current.Text;
-            };
-            box.CheckedChanged += delegate
+            Toggle(title, info, get, set, false);
+        }
+
+        /// <param name="slow">The new state shows up a moment later (for example the engine answers asynchronously), so it is re-read after a pause.</param>
+        public void Toggle(string title, string info, Func<bool> get, Action<bool> set, bool slow)
+        {
+            var sw = new ToggleSwitch();
+            Row row = NewRow(title, info, sw);
+            row.Reload = delegate { sw.SetSilently(get()); };
+            sw.CheckedChanged += delegate
             {
                 if (refreshing) return;
-                try { set(box.Checked); }
+                try { set(sw.Checked); }
                 catch (Exception ex) { Log.Error("Setting " + title, ex); }
-                RefreshAll(); // show what really happened
+                Reread(slow);
             };
             AddToBody(row);
         }
 
         public void Choice(string title, string info, string[] options, Func<int> get, Action<int> set)
         {
-            var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
-            Row row = NewRow(title, info, combo);
-            row.Reload = delegate
+            var seg = new Segmented();
+            seg.SetItems(options);
+            Row row = NewRow(title, info, seg);
+            row.Reload = delegate { seg.SetSelectedSilently(Math.Max(0, Math.Min(options.Length - 1, get()))); };
+            seg.SelectedIndexChanged += delegate
             {
-                combo.Items.Clear();
-                combo.Items.AddRange(options);
-                combo.SelectedIndex = Math.Max(0, Math.Min(options.Length - 1, get()));
-            };
-            combo.SelectedIndexChanged += delegate
-            {
-                if (refreshing || combo.SelectedIndex < 0) return;
-                try { set(combo.SelectedIndex); }
+                if (refreshing || seg.SelectedIndex < 0) return;
+                try { set(seg.SelectedIndex); }
                 catch (Exception ex) { Log.Error("Setting " + title, ex); }
-                RefreshAll();
+                Reread(false);
             };
             AddToBody(row);
         }
@@ -88,27 +103,29 @@ namespace TaskManagerPro
         /// <summary>A choice whose options are read when the page opens (the power plans of this PC).</summary>
         public void DynamicChoice(string title, string info, Func<List<KeyValuePair<string, string>>> options, Func<string> current, Action<string> set)
         {
-            var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
-            Row row = NewRow(title, info, combo);
+            var seg = new Segmented();
+            Row row = NewRow(title, info, seg);
             var keys = new List<string>();
             row.Reload = delegate
             {
                 keys.Clear();
-                combo.Items.Clear();
+                var names = new List<string>();
                 foreach (KeyValuePair<string, string> o in options())
                 {
                     keys.Add(o.Key);
-                    combo.Items.Add(o.Value);
+                    names.Add(o.Value);
                 }
-                combo.SelectedIndex = keys.IndexOf(current());
-                combo.Enabled = keys.Count > 0;
+                seg.SetItems(names.ToArray());
+                seg.SetSelectedSilently(keys.IndexOf(current()));
+                seg.Enabled = keys.Count > 0;
+                LayoutRows();
             };
-            combo.SelectedIndexChanged += delegate
+            seg.SelectedIndexChanged += delegate
             {
-                if (refreshing || combo.SelectedIndex < 0 || combo.SelectedIndex >= keys.Count) return;
-                try { set(keys[combo.SelectedIndex]); }
+                if (refreshing || seg.SelectedIndex < 0 || seg.SelectedIndex >= keys.Count) return;
+                try { set(keys[seg.SelectedIndex]); }
                 catch (Exception ex) { Log.Error("Setting " + title, ex); }
-                RefreshAll();
+                Reread(false);
             };
             AddToBody(row);
         }
@@ -122,14 +139,24 @@ namespace TaskManagerPro
             {
                 try { run(); }
                 catch (Exception ex) { Log.Error("Setting " + title, ex); }
-                RefreshAll();
+                Reread(false);
             };
             AddToBody(row);
         }
 
+        /// <summary>Shows what is really set now. Never inside the control's own event (it would be changing under itself), and after a pause when the change lands later.</summary>
+        private void Reread(bool slow)
+        {
+            if (!IsHandleCreated) return;
+            if (!slow) { BeginInvoke((Action)RefreshAll); return; }
+            var t = new System.Windows.Forms.Timer { Interval = 1500 };
+            t.Tick += delegate { t.Stop(); t.Dispose(); RefreshAll(); };
+            t.Start();
+        }
+
         private Row NewRow(string title, string info, Control input)
         {
-            var row = new Row { Input = input };
+            var row = new Row { Input = input, Factor = Dpi };
             row.Title.Text = title;
             row.Info.Text = info;
             row.Controls.Add(row.Title);
@@ -175,60 +202,48 @@ namespace TaskManagerPro
         {
             if (body == null) return;
             int width = Math.Max(S(300), body.ClientSize.Width - S(40));
-            int x = S(20), y = S(8);
+            int x = S(20), y = S(4);
             body.SuspendLayout();
             foreach (Row r in rows)
             {
                 if (r.Section)
                 {
-                    y += S(10);
-                    r.SetBounds(x, y, width, S(32));
-                    r.Title.SetBounds(0, 0, width, S(32));
-                    y += S(34);
+                    y += S(12);
+                    r.SetBounds(x, y, width, S(30));
+                    r.Title.SetBounds(S(2), 0, width, S(30));
+                    y += S(30);
                     continue;
                 }
-                int inputWidth = r.Input is ComboBox ? S(230) : r.Input is PrimaryButton ? ((PrimaryButton)r.Input).PreferredWidth + S(16) : S(76);
-                int textWidth = Math.Max(S(120), width - inputWidth - S(48));
+                int inputWidth = r.Input is Segmented ? ((Segmented)r.Input).PreferredWidth
+                    : r.Input is PrimaryButton ? ((PrimaryButton)r.Input).PreferredWidth + S(20) : S(92);
+                inputWidth = Math.Min(inputWidth, width / 2);
+                int pad = S(18);
+                int textWidth = Math.Max(S(120), width - inputWidth - pad * 3 - S(8));
                 int infoHeight = TextRenderer.MeasureText(r.Info.Text, r.Info.Font, new Size(textWidth, 0), TextFormatFlags.WordBreak).Height;
-                int height = Math.Max(S(64), S(18) + S(22) + infoHeight + S(8));
+                int card = Math.Max(S(70), S(14) + S(22) + S(2) + infoHeight + S(14));
+                int height = card + S(10);                       // the card, plus room for its shadow
                 r.SetBounds(x, y, width, height);
-                r.Title.SetBounds(S(16), S(12), textWidth, S(22));
-                r.Info.SetBounds(S(16), S(34), textWidth, infoHeight + S(2));
-                int ih = r.Input is PrimaryButton ? S(36) : r.Input is ComboBox ? r.Input.Height : S(32);
-                r.Input.SetBounds(width - inputWidth - S(16), (height - ih) / 2, inputWidth, ih);
-                y += height + S(6);
+                Rectangle cr = r.CardRect;
+                r.Title.SetBounds(cr.Left + pad, cr.Top + S(14), textWidth, S(22));
+                r.Info.SetBounds(cr.Left + pad, cr.Top + S(36), textWidth, infoHeight + S(2));
+                int ih = r.Input is PrimaryButton ? S(42) : r.Input is Segmented ? S(36) : S(32);
+                r.Input.SetBounds(cr.Right - inputWidth - pad, cr.Top + (cr.Height - ih) / 2, inputWidth, ih);
+                y += height + S(2);
             }
             body.ResumeLayout();
-        }
-
-        // text on the accent colour: dark on the light accent of the dark theme, white on the dark accent of the light theme
-        private static Color OnText()
-        {
-            return Theme.Current.IsDark ? Color.FromArgb(20, 20, 20) : Color.White;
+            body.Invalidate(true);
         }
 
         private void ApplyRowTheme(Row r)
         {
             Palette p = Theme.Current;
-            r.BackColor = r.Section ? p.Window : p.Surface;
-            r.Title.BackColor = r.BackColor;
+            r.BackColor = r.Section ? p.Window : Visuals.Card(p); // children clear to this colour, so it must be the card's
+            r.Title.BackColor = Color.Transparent;
             r.Title.ForeColor = p.Text;
-            r.Info.BackColor = r.BackColor;
+            r.Info.BackColor = Color.Transparent;
             r.Info.ForeColor = p.SubText;
-            var box = r.Input as CheckBox;
-            var combo = r.Input as ComboBox;
-            if (box != null)
-            {
-                box.BackColor = p.InputBack;
-                box.ForeColor = p.Text;
-                box.FlatAppearance.BorderColor = p.InputBorder;
-                box.FlatAppearance.CheckedBackColor = p.Accent;
-            }
-            if (combo != null)
-            {
-                combo.BackColor = p.InputBack;
-                combo.ForeColor = p.Text;
-            }
+            if (r.Input != null) r.Input.BackColor = Visuals.Card(p);
+            r.Invalidate();
         }
 
         public override void ApplyTheme()
@@ -237,12 +252,6 @@ namespace TaskManagerPro
             if (body == null) return;
             body.BackColor = Theme.Current.Window;
             foreach (Row r in rows) ApplyRowTheme(r);
-            // The switch shows white text on the accent colour when it is on.
-            foreach (Row r in rows)
-            {
-                var box = r.Input as CheckBox;
-                if (box != null) box.ForeColor = box.Checked ? OnText() : Theme.Current.Text;
-            }
             body.Invalidate(true);
         }
 
@@ -253,7 +262,7 @@ namespace TaskManagerPro
             foreach (Row r in rows)
             {
                 r.Info.Font = Font;
-                if (r.Input is PrimaryButton || r.Input is ComboBox || r.Input is CheckBox) r.Input.Font = Font;
+                if (r.Input != null) r.Input.Font = Font;
             }
             LayoutRows();
         }

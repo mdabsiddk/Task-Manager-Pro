@@ -388,8 +388,8 @@ namespace TaskManagerPro
 
         private void BuildMenus()
         {
-            rowMenu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), ShowImageMargin = false };
-            moreMenu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer() };
+            rowMenu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), ShowImageMargin = false, DropShadowEnabled = true };
+            moreMenu = new ContextMenuStrip { Renderer = new ThemedMenuRenderer(), DropShadowEnabled = true };
             moreMenu.Opening += delegate { FillMoreMenu(); };
         }
 
@@ -831,11 +831,11 @@ namespace TaskManagerPro
             page.Toggle("Keep limits after closing and restart", "While limits are set, a small engine (a few MB, no CPU) runs in the tray and starts with Windows, so the exact CPU and memory limits also apply to apps you open later. Nothing runs when no limits are set.",
                 delegate { return settings.KeepLimits; }, delegate(bool on) { if (on != settings.KeepLimits) ToggleKeepLimits(); });
             page.Toggle("Pause all limits", "Lifts every limit for now. They apply again when you turn this off.",
-                delegate { return snapshot != null && snapshot.Paused; }, delegate(bool on) { if (on != (snapshot != null && snapshot.Paused)) TogglePause(); });
+                delegate { return snapshot != null && snapshot.Paused; }, delegate(bool on) { if (on != (snapshot != null && snapshot.Paused)) TogglePause(); }, true);
             page.Command("Remove all limits", "Takes every limit off every app, after asking you to confirm.", "\uE74D", "Remove all...", RemoveAllLimits);
 
             page.Section("Window");
-            page.Choice("Theme", "Follow Windows, or always light or dark.", new[] { "Use system setting", "Light", "Dark" },
+            page.Choice("Theme", "Follow Windows, or always light or dark.", new[] { "System", "Light", "Dark" },
                 delegate { return Math.Max(0, Array.IndexOf(themes, settings.Theme)); },
                 delegate(int i) { settings.Theme = themes[i]; settings.Save(); Theme.Mode = themes[i]; });
             page.Choice("Update speed", "How often the numbers are read. Low uses the least power.", new[] { "High (1 s)", "Normal (2 s)", "Low (4 s)" },
@@ -861,9 +861,9 @@ namespace TaskManagerPro
                 delegate { string a; WindowsTuning.PowerPlans(out a); return a; },
                 delegate(string guid) { WindowsTuning.SetPowerPlan(guid); });
             page.Toggle("Transparency effects", "The see-through look of the taskbar, Start and windows. Turning it off saves a little graphics work, mostly on weak graphics. Same as Settings > Personalization > Colors.",
-                delegate { return WindowsTuning.Transparency; }, delegate(bool on) { WindowsTuning.Transparency = on; });
+                delegate { return WindowsTuning.Transparency; }, delegate(bool on) { WindowsTuning.Transparency = on; }, true);
             page.Toggle("Animation effects", "The movement when windows open, close and menus slide. Turning it off makes Windows feel snappier on a slow PC. Same as Settings > Accessibility > Visual effects.",
-                delegate { return WindowsTuning.Animations; }, delegate(bool on) { WindowsTuning.Animations = on; });
+                delegate { return WindowsTuning.Animations; }, delegate(bool on) { WindowsTuning.Animations = on; }, true);
             long hib = WindowsTuning.HibernationFileBytes();
             page.Command("Hibernation file", hib > 0
                     ? "Windows keeps a file of " + Cleaner.FormatSize(hib) + " (hiberfil.sys) so it can hibernate and start fast. If you never hibernate, turning hibernation off frees that space. This also turns off Fast Startup. Windows asks for administrator rights."

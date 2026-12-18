@@ -71,8 +71,13 @@ namespace TaskManagerPro
             set
             {
                 using (RegistryKey k = Registry.CurrentUser.CreateSubKey(PersonalizeKey)) k.SetValue("EnableTransparency", value ? 1 : 0, RegistryValueKind.DWord);
-                IntPtr result;
-                SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, IntPtr.Zero, "ImmersiveColorSet", 2, 3000, out result); // as Windows Settings does
+                // Tell the other windows, as Windows Settings does. On another thread: with a busy or hung window around
+                // the broadcast can take seconds, and this window must not freeze meanwhile.
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    IntPtr result;
+                    SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, IntPtr.Zero, "ImmersiveColorSet", 2 /* SMTO_ABORTIFHUNG */, 1000, out result);
+                });
             }
         }
 
@@ -86,9 +91,32 @@ namespace TaskManagerPro
             }
             set
             {
-                SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(value ? 1 : 0), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+                // SPIF_SENDCHANGE broadcasts to every window and waits, so it runs on one worker thread, never on the UI
+                // thread. Only the latest wish counts: quick clicks can't overtake each other.
+                lock (animLock)
+                {
+                    animWanted = value;
+                    if (animWorker) return;
+                    animWorker = true;
+                }
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    while (true)
+                    {
+                        bool want;
+                        lock (animLock) want = animWanted;
+                        SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(want ? 1 : 0), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+                        lock (animLock)
+                        {
+                            if (animWanted == want) { animWorker = false; return; }
+                        }
+                    }
+                });
             }
         }
+
+        private static readonly object animLock = new object();
+        private static bool animWanted, animWorker;
 
         // ---------------- hibernation ----------------
 

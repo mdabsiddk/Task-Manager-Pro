@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.7.6 (2026-12-18)
+
+- 
+
+## 2.7.6 (2026-12-18)
+
+- **A more finished look, with soft drop shadows.** Settings rows are now cards with a shadow; buttons (Clean, Remove all, Check now, ...) have a shadow and a rounded body; the toolbar buttons lift with a shadow on hover; the Cleaner's action bar is a card; every list and table (Startup apps, Users, Details, Services, Cleaner) sits on a rounded panel with a shadow instead of running edge to edge. The dark theme's cards are a little lighter than the window, so they can be seen (they used to be the same grey).
+- **Settings controls redone.** On/off options are real switches (with On/Off beside them), choices (Theme, Update speed, Power plan) are segmented buttons instead of the old grey drop-downs. Both look right in the light and the dark theme.
+- **Settings fixes.** *Pause all limits* showed Off straight after being switched on (the engine answers a moment later and the page read the old state); it is now re-read after a short pause. The transparency and animation switches no longer freeze the window: Windows' notification to all other windows can take seconds when one of them is busy, so it is sent from a background thread, and quick clicks on Animations can't overtake each other. A switch that Windows refuses springs back to the real state.
+
+
 ## 2.7.5 (2026-12-18)
 
 - **Cleaner: Temp files and Cache are listed by how long ago they were used.** Each item (user temp, Windows temp, shader cache, Chrome, Edge, Firefox) shows three lines: not used for 7+ days (*Safe*, ticked), used 2-7 days ago and used in the last 2 days (*Medium/Low* and *High*, not ticked), with a *Last used* and a *Risk* column and a plain explanation of what could happen (a running program or installer may fail, or a cache reloads slowly). The confirmation warns when you include the risky groups.

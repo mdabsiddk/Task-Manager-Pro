@@ -87,24 +87,27 @@ namespace TaskManagerPro
                 fill = pressed ? Palette.Blend(baseColor, Color.Black, 0.25)
                      : hover ? Palette.Blend(baseColor, light ? Color.White : Color.White, 0.14) : baseColor;
             }
-            using (GraphicsPath path = ToolbarButton.Round(new Rectangle(0, 0, Width - 1, Height - 1), S(5)))
+            // The button body leaves room below and at the sides for its drop shadow.
+            var body = new Rectangle(S(3), S(1), Width - S(7), Height - S(8));
+            if (Enabled && !pressed) Visuals.Shadow(g, body, S(6), scale, p.IsDark, 2);
+            using (GraphicsPath path = ToolbarButton.Round(body, S(6)))
             using (var b = new SolidBrush(fill))
             {
                 g.FillPath(b, path);
             }
             if (Focused && Enabled)
             {
-                using (GraphicsPath ring = ToolbarButton.Round(new Rectangle(S(2), S(2), Width - 1 - S(4), Height - 1 - S(4)), S(4)))
+                using (GraphicsPath ring = ToolbarButton.Round(new Rectangle(body.X + S(2), body.Y + S(2), body.Width - S(5), body.Height - S(5)), S(4)))
                 using (var pen = new Pen(fore, 1.2f) { DashStyle = DashStyle.Dot }) g.DrawPath(pen, ring);
             }
             using (Font icon = Theme.IconFont(12f))
             {
-                TextRenderer.DrawText(g, glyph, icon, new Rectangle(S(14), 0, S(26), Height), fore,
+                TextRenderer.DrawText(g, glyph, icon, new Rectangle(body.X + S(12), body.Y, S(26), body.Height), fore,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
             using (var bold = new Font(Font, FontStyle.Bold))
             {
-                TextRenderer.DrawText(g, Text, bold, new Rectangle(S(44), 0, Width - S(52), Height), fore,
+                TextRenderer.DrawText(g, Text, bold, new Rectangle(body.X + S(42), body.Y, body.Width - S(50), body.Height), fore,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             }
         }
